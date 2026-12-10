@@ -1,0 +1,30 @@
+# Planning docs (not part of the codebase) - README files are still tracked
+PRD.md
+agent.md
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Secrets / local env
+.env
+.env.local
+*.env
+
+# --- Backend (Maven / Spring Boot) ---
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+backend/HELP.md
+
+# --- Frontend (Node / Vite / React) ---
+node_modules/
+dist/
+build/
+*.log
+npm-debug.log*
+.vite/
