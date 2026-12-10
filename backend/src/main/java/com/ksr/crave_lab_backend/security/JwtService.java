@@ -1,0 +1,54 @@
+package com.ksr.crave_lab_backend.security;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.Map;
+
+// Creates and reads short-lived JWT access tokens.
+// Shared by both the customer side and the back office side - the claims
+// passed in (e.g. "role" for staff) are what differ, not this logic itself.
+@Service
+public class JwtService {
+
+    @Value("${jwt.secret}")
+    private String secret;
+
+    @Value("${jwt.access-token-expiration}")
+    private long accessTokenExpirationMs;
+
+    private SecretKey signingKey() {
+        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+    }
+
+    // subject = the logged-in user's public uuid. extraClaims = anything else
+    // to store in the token, e.g. {"role": "SUPER_ADMIN"} for staff.
+    public String generateAccessToken(String subject, Map<String, Object> extraClaims) {
+        Date now = new Date();
+        Date expiry = new Date(now.getTime() + accessTokenExpirationMs);
+
+        return Jwts.builder()
+                .subject(subject)
+                .claims(extraClaims)
+                .issuedAt(now)
+                .expiration(expiry)
+                .signWith(signingKey())
+                .compact();
+    }
+
+    // Reads and verifies a token. Throws an exception if the signature is
+    // invalid or the token has expired - the caller treats that as "not logged in".
+    public Claims parseClaims(String token) {
+        return Jwts.parser()
+                .verifyWith(signingKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+    }
+}
