@@ -3,6 +3,7 @@ package com.ksr.crave_lab_backend.config;
 import com.ksr.crave_lab_backend.model.BackofficeUser;
 import com.ksr.crave_lab_backend.model.enums.BackofficeRole;
 import com.ksr.crave_lab_backend.repo.BackofficeUserRepo;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
@@ -16,24 +17,17 @@ import org.springframework.stereotype.Component;
 // This means the real Super Admin account is never hardcoded or committed to git.
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class SuperAdminSeeder implements ApplicationRunner {
 
     private final BackofficeUserRepo backofficeUserRepo;
     private final PasswordEncoder passwordEncoder;
-    private final String superAdminUsername;
-    private final String superAdminPassword;
 
-    public SuperAdminSeeder(
-            BackofficeUserRepo backofficeUserRepo,
-            PasswordEncoder passwordEncoder,
-            @Value("${app.superadmin.username}") String superAdminUsername,
-            @Value("${app.superadmin.password}") String superAdminPassword
-    ) {
-        this.backofficeUserRepo = backofficeUserRepo;
-        this.passwordEncoder = passwordEncoder;
-        this.superAdminUsername = superAdminUsername;
-        this.superAdminPassword = superAdminPassword;
-    }
+    @Value("${app.superadmin.username}")
+    private String superAdminUsername;
+
+    @Value("${app.superadmin.password}")
+    private String superAdminPassword;
 
     @Override
     public void run(ApplicationArguments args) {
