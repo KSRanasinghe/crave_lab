@@ -29,6 +29,7 @@ public class Address extends BaseEntity {
     @Column(nullable = false)
     private String city;
 
-    @Column(nullable = false)
+    // Named "is_primary" in the database because "primary" is a reserved SQL keyword.
+    @Column(name = "is_primary", nullable = false)
     private boolean primary;
 }
