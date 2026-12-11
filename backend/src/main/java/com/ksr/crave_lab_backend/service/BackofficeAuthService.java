@@ -3,6 +3,7 @@ package com.ksr.crave_lab_backend.service;
 import com.ksr.crave_lab_backend.dto.BackofficeLoginReqDto;
 import com.ksr.crave_lab_backend.dto.BackofficeLoginResDto;
 import com.ksr.crave_lab_backend.exception.InvalidCredentialsException;
+import com.ksr.crave_lab_backend.exception.InvalidRefreshTokenException;
 import com.ksr.crave_lab_backend.model.BackofficeUser;
 import com.ksr.crave_lab_backend.model.RefreshToken;
 import com.ksr.crave_lab_backend.repo.BackofficeUserRepo;
@@ -32,12 +33,30 @@ public class BackofficeAuthService {
             throw new InvalidCredentialsException();
         }
 
+        RefreshToken refreshToken = refreshTokenService.issueForBackofficeUser(user);
+        return buildLoginResponse(user, refreshToken);
+    }
+
+    // Exchanges an existing, still-valid refresh token for a new access
+    // token (and a new refresh token - see RefreshTokenService "rotation").
+    public BackofficeLoginResDto refresh(String oldRefreshToken) {
+        RefreshToken newRefreshToken = refreshTokenService.rotate(oldRefreshToken)
+                .orElseThrow(InvalidRefreshTokenException::new);
+
+        BackofficeUser user = newRefreshToken.getBackofficeUser();
+        // Not a staff token at all (e.g. a customer's refresh token sent here by mistake).
+        if (user == null || !user.isActive()) {
+            throw new InvalidRefreshTokenException();
+        }
+
+        return buildLoginResponse(user, newRefreshToken);
+    }
+
+    private BackofficeLoginResDto buildLoginResponse(BackofficeUser user, RefreshToken refreshToken) {
         String accessToken = jwtService.generateAccessToken(
                 user.getUuid().toString(),
                 Map.of("type", "STAFF", "role", user.getRole().name())
         );
-
-        RefreshToken refreshToken = refreshTokenService.issueForBackofficeUser(user);
 
         return BackofficeLoginResDto.builder()
                 .accessToken(accessToken)
