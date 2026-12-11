@@ -2,6 +2,7 @@ package com.ksr.crave_lab_backend.controller;
 
 import com.ksr.crave_lab_backend.dto.BackofficeLoginReqDto;
 import com.ksr.crave_lab_backend.dto.BackofficeLoginResDto;
+import com.ksr.crave_lab_backend.dto.RefreshTokenReqDto;
 import com.ksr.crave_lab_backend.service.BackofficeAuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,5 +21,10 @@ public class BackofficeAuthController {
     @PostMapping("/login")
     public BackofficeLoginResDto login(@Valid @RequestBody BackofficeLoginReqDto request) {
         return backofficeAuthService.login(request);
+    }
+
+    @PostMapping("/refresh")
+    public BackofficeLoginResDto refresh(@Valid @RequestBody RefreshTokenReqDto request) {
+        return backofficeAuthService.refresh(request.getRefreshToken());
     }
 }
