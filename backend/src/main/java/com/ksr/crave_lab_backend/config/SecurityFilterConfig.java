@@ -1,5 +1,8 @@
 package com.ksr.crave_lab_backend.config;
 
+import com.ksr.crave_lab_backend.security.JwtAuthenticationFilter;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -7,6 +10,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -22,7 +26,10 @@ import java.util.List;
 // - CORS is enabled so the frontend apps (running on a different port) are
 //   allowed to call this API from the browser.
 @Configuration
+@RequiredArgsConstructor
 public class SecurityFilterConfig {
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Value("${app.cors.allowed-origins}")
     private String allowedOrigins;
@@ -36,7 +43,15 @@ public class SecurityFilterConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/backoffice/auth/**", "/api/auth/**", "/actuator/health", "/error").permitAll()
                         .anyRequest().authenticated()
-                );
+                )
+                // Without this, an unauthenticated request gets Spring Security's
+                // default 403 Forbidden. 401 Unauthorized is the correct status
+                // here - it means "log in first", not "you're logged in but not allowed".
+                .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
+                        (request, response, authException) ->
+                                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Authentication required")
+                ))
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
