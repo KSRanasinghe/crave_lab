@@ -36,11 +36,12 @@ public class SuperAdminSeeder implements ApplicationRunner {
             return;
         }
 
-        BackofficeUser superAdmin = new BackofficeUser();
-        superAdmin.setUsername(superAdminUsername);
-        superAdmin.setPasswordHash(passwordEncoder.encode(superAdminPassword));
-        superAdmin.setRole(BackofficeRole.SUPER_ADMIN);
-        superAdmin.setActive(true);
+        BackofficeUser superAdmin = BackofficeUser.builder()
+                .username(superAdminUsername)
+                .passwordHash(passwordEncoder.encode(superAdminPassword))
+                .role(BackofficeRole.SUPER_ADMIN)
+                .active(true)
+                .build();
         backofficeUserRepo.save(superAdmin);
 
         log.info("Super Admin account auto-created with username '{}'.", superAdminUsername);
