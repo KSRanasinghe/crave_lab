@@ -24,4 +24,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResDto> handleDuplicateUsername(DuplicateUsernameException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResDto(ex.getMessage()));
     }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ErrorResDto> handleResourceNotFound(ResourceNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResDto(ex.getMessage()));
+    }
+
+    @ExceptionHandler(CannotModifySelfException.class)
+    public ResponseEntity<ErrorResDto> handleCannotModifySelf(CannotModifySelfException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto(ex.getMessage()));
+    }
 }

@@ -2,7 +2,11 @@ package com.ksr.crave_lab_backend.service;
 
 import com.ksr.crave_lab_backend.dto.BackofficeUserResDto;
 import com.ksr.crave_lab_backend.dto.CreateBackofficeUserReqDto;
+import com.ksr.crave_lab_backend.dto.UpdateOwnCredentialsReqDto;
+import com.ksr.crave_lab_backend.exception.CannotModifySelfException;
 import com.ksr.crave_lab_backend.exception.DuplicateUsernameException;
+import com.ksr.crave_lab_backend.exception.InvalidCredentialsException;
+import com.ksr.crave_lab_backend.exception.ResourceNotFoundException;
 import com.ksr.crave_lab_backend.model.BackofficeUser;
 import com.ksr.crave_lab_backend.repo.BackofficeUserRepo;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 
 // Super Admin managing staff accounts (see PRD 5.1).
 @Service
@@ -39,6 +44,56 @@ public class BackofficeUserService {
         return backofficeUserRepo.findAll().stream()
                 .map(this::toResDto)
                 .toList();
+    }
+
+    // Deactivating (not deleting) a staff account keeps their history
+    // intact (refresh tokens, activity log, past orders) while stopping
+    // them from logging in. A Super Admin can never deactivate themselves,
+    // so there's no way to accidentally lock everyone out.
+    public BackofficeUserResDto deactivateUser(UUID targetUuid, UUID currentUserUuid) {
+        return setActive(targetUuid, currentUserUuid, false);
+    }
+
+    public BackofficeUserResDto reactivateUser(UUID targetUuid, UUID currentUserUuid) {
+        return setActive(targetUuid, currentUserUuid, true);
+    }
+
+    private BackofficeUserResDto setActive(UUID targetUuid, UUID currentUserUuid, boolean active) {
+        if (targetUuid.equals(currentUserUuid)) {
+            throw new CannotModifySelfException("You cannot deactivate or reactivate your own account");
+        }
+
+        BackofficeUser user = backofficeUserRepo.findByUuid(targetUuid)
+                .orElseThrow(() -> new ResourceNotFoundException("Staff user not found"));
+
+        user.setActive(active);
+        backofficeUserRepo.save(user);
+
+        return toResDto(user);
+    }
+
+    // A Super Admin changing their own username/password (see PRD 3.2).
+    // newUsername is optional - leave it blank to only change the password.
+    public BackofficeUserResDto updateOwnCredentials(UUID currentUserUuid, UpdateOwnCredentialsReqDto request) {
+        BackofficeUser user = backofficeUserRepo.findByUuid(currentUserUuid)
+                .orElseThrow(() -> new ResourceNotFoundException("Staff user not found"));
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+            throw new InvalidCredentialsException();
+        }
+
+        if (request.getNewUsername() != null && !request.getNewUsername().isBlank()
+                && !request.getNewUsername().equals(user.getUsername())) {
+            if (backofficeUserRepo.findByUsername(request.getNewUsername()).isPresent()) {
+                throw new DuplicateUsernameException(request.getNewUsername());
+            }
+            user.setUsername(request.getNewUsername());
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        backofficeUserRepo.save(user);
+
+        return toResDto(user);
     }
 
     private BackofficeUserResDto toResDto(BackofficeUser user) {
