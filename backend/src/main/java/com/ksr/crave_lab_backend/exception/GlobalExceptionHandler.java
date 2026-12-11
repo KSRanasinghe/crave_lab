@@ -19,4 +19,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResDto> handleInvalidRefreshToken(InvalidRefreshTokenException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ErrorResDto(ex.getMessage()));
     }
+
+    @ExceptionHandler(DuplicateUsernameException.class)
+    public ResponseEntity<ErrorResDto> handleDuplicateUsername(DuplicateUsernameException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResDto(ex.getMessage()));
+    }
 }

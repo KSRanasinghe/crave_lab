@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -25,7 +26,10 @@ import java.util.List;
 //   checks per endpoint are added once those endpoints exist.
 // - CORS is enabled so the frontend apps (running on a different port) are
 //   allowed to call this API from the browser.
+// @EnableMethodSecurity turns on @PreAuthorize on controller methods,
+// so specific endpoints can require a specific role (e.g. SUPER_ADMIN).
 @Configuration
+@EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityFilterConfig {
 
