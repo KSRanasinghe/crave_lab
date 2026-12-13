@@ -6,7 +6,10 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
@@ -15,6 +18,9 @@ import java.math.BigDecimal;
 // "inStock" lets Kitchen mark something temporarily unavailable (see PRD 5.3).
 @Getter
 @Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "menu_items")
 public class MenuItem extends BaseEntity {
@@ -33,9 +39,11 @@ public class MenuItem extends BaseEntity {
 
     private String imageUrl;
 
+    @Builder.Default
     @Column(nullable = false)
     private boolean inStock = true;
 
+    @Builder.Default
     @Column(nullable = false)
     private boolean active = true;
 }

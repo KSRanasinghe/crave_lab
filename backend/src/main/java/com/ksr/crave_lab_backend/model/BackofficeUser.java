@@ -38,6 +38,7 @@ public class BackofficeUser extends BaseEntity {
     @Column(nullable = false)
     private BackofficeRole role;
 
+    @Builder.Default
     @Column(nullable = false)
     private boolean active = true;
 }

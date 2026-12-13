@@ -33,7 +33,6 @@ public class BackofficeUserService {
                 .username(request.getUsername())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .role(request.getRole())
-                .active(true)
                 .build();
         backofficeUserRepo.save(user);
 
