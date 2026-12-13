@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 // Restaurant-wide settings, managed only by Super Admin (see PRD 5.1, 7).
 // Only one row ever exists - it's created automatically the first time
@@ -17,12 +18,13 @@ import java.math.BigDecimal;
 public class RestaurantSettingsService {
 
     private final RestaurantSettingsRepo restaurantSettingsRepo;
+    private final ActivityLogService activityLogService;
 
     public RestaurantSettingsResDto getSettings() {
         return toResDto(getOrCreateSettings());
     }
 
-    public RestaurantSettingsResDto updateSettings(UpdateRestaurantSettingsReqDto request) {
+    public RestaurantSettingsResDto updateSettings(UpdateRestaurantSettingsReqDto request, UUID currentUserUuid) {
         RestaurantSettings settings = getOrCreateSettings();
 
         settings.setDeliveryFee(request.getDeliveryFee());
@@ -30,6 +32,7 @@ public class RestaurantSettingsService {
         settings.setOpenTime(request.getOpenTime());
         settings.setCloseTime(request.getCloseTime());
         restaurantSettingsRepo.save(settings);
+        activityLogService.log(currentUserUuid, "Updated restaurant settings");
 
         return toResDto(settings);
     }
