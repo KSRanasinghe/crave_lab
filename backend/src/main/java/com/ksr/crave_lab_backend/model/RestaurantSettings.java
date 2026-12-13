@@ -3,7 +3,10 @@ package com.ksr.crave_lab_backend.model;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
@@ -13,6 +16,9 @@ import java.time.LocalTime;
 // Only one row of this table should ever exist (a singleton settings row).
 @Getter
 @Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 @Entity
 @Table(name = "restaurant_settings")
 public class RestaurantSettings extends BaseEntity {
