@@ -17,13 +17,15 @@ import java.util.UUID;
 public class CategoryService {
 
     private final CategoryRepo categoryRepo;
+    private final ActivityLogService activityLogService;
 
-    public CategoryResDto createCategory(CategoryReqDto request) {
+    public CategoryResDto createCategory(CategoryReqDto request, UUID currentUserUuid) {
         Category category = Category.builder()
                 .name(request.getName())
                 .displayOrder(request.getDisplayOrder())
                 .build();
         categoryRepo.save(category);
+        activityLogService.log(currentUserUuid, "Created category " + category.getName());
 
         return toResDto(category);
     }
@@ -34,30 +36,32 @@ public class CategoryService {
                 .toList();
     }
 
-    public CategoryResDto updateCategory(UUID uuid, CategoryReqDto request) {
+    public CategoryResDto updateCategory(UUID uuid, CategoryReqDto request, UUID currentUserUuid) {
         Category category = findByUuid(uuid);
 
         category.setName(request.getName());
         category.setDisplayOrder(request.getDisplayOrder());
         categoryRepo.save(category);
+        activityLogService.log(currentUserUuid, "Updated category " + category.getName());
 
         return toResDto(category);
     }
 
     // Deactivating (not deleting) a category keeps the menu items under it
     // intact - it just stops showing up to customers.
-    public CategoryResDto deactivateCategory(UUID uuid) {
-        return setActive(uuid, false);
+    public CategoryResDto deactivateCategory(UUID uuid, UUID currentUserUuid) {
+        return setActive(uuid, false, currentUserUuid);
     }
 
-    public CategoryResDto reactivateCategory(UUID uuid) {
-        return setActive(uuid, true);
+    public CategoryResDto reactivateCategory(UUID uuid, UUID currentUserUuid) {
+        return setActive(uuid, true, currentUserUuid);
     }
 
-    private CategoryResDto setActive(UUID uuid, boolean active) {
+    private CategoryResDto setActive(UUID uuid, boolean active, UUID currentUserUuid) {
         Category category = findByUuid(uuid);
         category.setActive(active);
         categoryRepo.save(category);
+        activityLogService.log(currentUserUuid, (active ? "Reactivated" : "Deactivated") + " category " + category.getName());
 
         return toResDto(category);
     }

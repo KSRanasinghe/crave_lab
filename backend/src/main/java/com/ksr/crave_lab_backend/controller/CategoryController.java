@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,8 +32,8 @@ public class CategoryController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CategoryResDto createCategory(@Valid @RequestBody CategoryReqDto request) {
-        return categoryService.createCategory(request);
+    public CategoryResDto createCategory(@Valid @RequestBody CategoryReqDto request, Authentication authentication) {
+        return categoryService.createCategory(request, currentUserUuid(authentication));
     }
 
     @GetMapping
@@ -41,17 +42,22 @@ public class CategoryController {
     }
 
     @PutMapping("/{uuid}")
-    public CategoryResDto updateCategory(@PathVariable UUID uuid, @Valid @RequestBody CategoryReqDto request) {
-        return categoryService.updateCategory(uuid, request);
+    public CategoryResDto updateCategory(@PathVariable UUID uuid, @Valid @RequestBody CategoryReqDto request, Authentication authentication) {
+        return categoryService.updateCategory(uuid, request, currentUserUuid(authentication));
     }
 
     @PatchMapping("/{uuid}/deactivate")
-    public CategoryResDto deactivateCategory(@PathVariable UUID uuid) {
-        return categoryService.deactivateCategory(uuid);
+    public CategoryResDto deactivateCategory(@PathVariable UUID uuid, Authentication authentication) {
+        return categoryService.deactivateCategory(uuid, currentUserUuid(authentication));
     }
 
     @PatchMapping("/{uuid}/reactivate")
-    public CategoryResDto reactivateCategory(@PathVariable UUID uuid) {
-        return categoryService.reactivateCategory(uuid);
+    public CategoryResDto reactivateCategory(@PathVariable UUID uuid, Authentication authentication) {
+        return categoryService.reactivateCategory(uuid, currentUserUuid(authentication));
+    }
+
+    // The JWT's subject (set in JwtAuthenticationFilter) is the logged-in user's public uuid.
+    private UUID currentUserUuid(Authentication authentication) {
+        return UUID.fromString(authentication.getName());
     }
 }

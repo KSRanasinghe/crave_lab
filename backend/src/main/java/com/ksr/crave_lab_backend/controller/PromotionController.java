@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,8 +32,8 @@ public class PromotionController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public PromotionResDto createPromotion(@Valid @RequestBody PromotionReqDto request) {
-        return promotionService.createPromotion(request);
+    public PromotionResDto createPromotion(@Valid @RequestBody PromotionReqDto request, Authentication authentication) {
+        return promotionService.createPromotion(request, currentUserUuid(authentication));
     }
 
     @GetMapping
@@ -41,17 +42,22 @@ public class PromotionController {
     }
 
     @PutMapping("/{uuid}")
-    public PromotionResDto updatePromotion(@PathVariable UUID uuid, @Valid @RequestBody PromotionReqDto request) {
-        return promotionService.updatePromotion(uuid, request);
+    public PromotionResDto updatePromotion(@PathVariable UUID uuid, @Valid @RequestBody PromotionReqDto request, Authentication authentication) {
+        return promotionService.updatePromotion(uuid, request, currentUserUuid(authentication));
     }
 
     @PatchMapping("/{uuid}/deactivate")
-    public PromotionResDto deactivatePromotion(@PathVariable UUID uuid) {
-        return promotionService.deactivatePromotion(uuid);
+    public PromotionResDto deactivatePromotion(@PathVariable UUID uuid, Authentication authentication) {
+        return promotionService.deactivatePromotion(uuid, currentUserUuid(authentication));
     }
 
     @PatchMapping("/{uuid}/reactivate")
-    public PromotionResDto reactivatePromotion(@PathVariable UUID uuid) {
-        return promotionService.reactivatePromotion(uuid);
+    public PromotionResDto reactivatePromotion(@PathVariable UUID uuid, Authentication authentication) {
+        return promotionService.reactivatePromotion(uuid, currentUserUuid(authentication));
+    }
+
+    // The JWT's subject (set in JwtAuthenticationFilter) is the logged-in user's public uuid.
+    private UUID currentUserUuid(Authentication authentication) {
+        return UUID.fromString(authentication.getName());
     }
 }

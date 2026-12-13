@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,8 +33,8 @@ public class MenuItemController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public MenuItemResDto createMenuItem(@Valid @RequestBody MenuItemReqDto request) {
-        return menuItemService.createMenuItem(request);
+    public MenuItemResDto createMenuItem(@Valid @RequestBody MenuItemReqDto request, Authentication authentication) {
+        return menuItemService.createMenuItem(request, currentUserUuid(authentication));
     }
 
     @GetMapping
@@ -42,17 +43,22 @@ public class MenuItemController {
     }
 
     @PutMapping("/{uuid}")
-    public MenuItemResDto updateMenuItem(@PathVariable UUID uuid, @Valid @RequestBody MenuItemReqDto request) {
-        return menuItemService.updateMenuItem(uuid, request);
+    public MenuItemResDto updateMenuItem(@PathVariable UUID uuid, @Valid @RequestBody MenuItemReqDto request, Authentication authentication) {
+        return menuItemService.updateMenuItem(uuid, request, currentUserUuid(authentication));
     }
 
     @PatchMapping("/{uuid}/deactivate")
-    public MenuItemResDto deactivateMenuItem(@PathVariable UUID uuid) {
-        return menuItemService.deactivateMenuItem(uuid);
+    public MenuItemResDto deactivateMenuItem(@PathVariable UUID uuid, Authentication authentication) {
+        return menuItemService.deactivateMenuItem(uuid, currentUserUuid(authentication));
     }
 
     @PatchMapping("/{uuid}/reactivate")
-    public MenuItemResDto reactivateMenuItem(@PathVariable UUID uuid) {
-        return menuItemService.reactivateMenuItem(uuid);
+    public MenuItemResDto reactivateMenuItem(@PathVariable UUID uuid, Authentication authentication) {
+        return menuItemService.reactivateMenuItem(uuid, currentUserUuid(authentication));
+    }
+
+    // The JWT's subject (set in JwtAuthenticationFilter) is the logged-in user's public uuid.
+    private UUID currentUserUuid(Authentication authentication) {
+        return UUID.fromString(authentication.getName());
     }
 }

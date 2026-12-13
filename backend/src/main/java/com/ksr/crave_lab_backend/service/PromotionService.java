@@ -19,8 +19,9 @@ import java.util.UUID;
 public class PromotionService {
 
     private final PromotionRepo promotionRepo;
+    private final ActivityLogService activityLogService;
 
-    public PromotionResDto createPromotion(PromotionReqDto request) {
+    public PromotionResDto createPromotion(PromotionReqDto request, UUID currentUserUuid) {
         validateDateRange(request);
         if (request.getEndDate().isBefore(LocalDate.now())) {
             throw new InvalidDateRangeException("Cannot create a promotion that has already ended");
@@ -34,6 +35,7 @@ public class PromotionService {
                 .endDate(request.getEndDate())
                 .build();
         promotionRepo.save(promotion);
+        activityLogService.log(currentUserUuid, "Created promotion " + promotion.getTitle());
 
         return toResDto(promotion);
     }
@@ -44,7 +46,7 @@ public class PromotionService {
                 .toList();
     }
 
-    public PromotionResDto updatePromotion(UUID uuid, PromotionReqDto request) {
+    public PromotionResDto updatePromotion(UUID uuid, PromotionReqDto request, UUID currentUserUuid) {
         validateDateRange(request);
 
         Promotion promotion = findByUuid(uuid);
@@ -54,17 +56,18 @@ public class PromotionService {
         promotion.setStartDate(request.getStartDate());
         promotion.setEndDate(request.getEndDate());
         promotionRepo.save(promotion);
+        activityLogService.log(currentUserUuid, "Updated promotion " + promotion.getTitle());
 
         return toResDto(promotion);
     }
 
     // Deactivating (not deleting) a promotion keeps it in the back office's
     // history instead of erasing it outright.
-    public PromotionResDto deactivatePromotion(UUID uuid) {
-        return setActive(uuid, false);
+    public PromotionResDto deactivatePromotion(UUID uuid, UUID currentUserUuid) {
+        return setActive(uuid, false, currentUserUuid);
     }
 
-    public PromotionResDto reactivatePromotion(UUID uuid) {
+    public PromotionResDto reactivatePromotion(UUID uuid, UUID currentUserUuid) {
         Promotion promotion = findByUuid(uuid);
         if (promotion.getEndDate().isBefore(LocalDate.now())) {
             throw new InvalidDateRangeException("Cannot reactivate a promotion that has already ended");
@@ -72,14 +75,16 @@ public class PromotionService {
 
         promotion.setActive(true);
         promotionRepo.save(promotion);
+        activityLogService.log(currentUserUuid, "Reactivated promotion " + promotion.getTitle());
 
         return toResDto(promotion);
     }
 
-    private PromotionResDto setActive(UUID uuid, boolean active) {
+    private PromotionResDto setActive(UUID uuid, boolean active, UUID currentUserUuid) {
         Promotion promotion = findByUuid(uuid);
         promotion.setActive(active);
         promotionRepo.save(promotion);
+        activityLogService.log(currentUserUuid, (active ? "Reactivated" : "Deactivated") + " promotion " + promotion.getTitle());
 
         return toResDto(promotion);
     }

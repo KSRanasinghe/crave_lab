@@ -20,8 +20,9 @@ public class MenuItemService {
 
     private final MenuItemRepo menuItemRepo;
     private final CategoryRepo categoryRepo;
+    private final ActivityLogService activityLogService;
 
-    public MenuItemResDto createMenuItem(MenuItemReqDto request) {
+    public MenuItemResDto createMenuItem(MenuItemReqDto request, UUID currentUserUuid) {
         Category category = findCategoryByUuid(request.getCategoryUuid());
 
         MenuItem menuItem = MenuItem.builder()
@@ -32,6 +33,7 @@ public class MenuItemService {
                 .imageUrl(request.getImageUrl())
                 .build();
         menuItemRepo.save(menuItem);
+        activityLogService.log(currentUserUuid, "Created menu item " + menuItem.getName());
 
         return toResDto(menuItem);
     }
@@ -46,7 +48,7 @@ public class MenuItemService {
                 .toList();
     }
 
-    public MenuItemResDto updateMenuItem(UUID uuid, MenuItemReqDto request) {
+    public MenuItemResDto updateMenuItem(UUID uuid, MenuItemReqDto request, UUID currentUserUuid) {
         MenuItem menuItem = findByUuid(uuid);
         Category category = findCategoryByUuid(request.getCategoryUuid());
 
@@ -56,24 +58,26 @@ public class MenuItemService {
         menuItem.setPrice(request.getPrice());
         menuItem.setImageUrl(request.getImageUrl());
         menuItemRepo.save(menuItem);
+        activityLogService.log(currentUserUuid, "Updated menu item " + menuItem.getName());
 
         return toResDto(menuItem);
     }
 
     // Deactivating (not deleting) a menu item keeps past orders that
     // reference it intact - it just stops showing up to customers.
-    public MenuItemResDto deactivateMenuItem(UUID uuid) {
-        return setActive(uuid, false);
+    public MenuItemResDto deactivateMenuItem(UUID uuid, UUID currentUserUuid) {
+        return setActive(uuid, false, currentUserUuid);
     }
 
-    public MenuItemResDto reactivateMenuItem(UUID uuid) {
-        return setActive(uuid, true);
+    public MenuItemResDto reactivateMenuItem(UUID uuid, UUID currentUserUuid) {
+        return setActive(uuid, true, currentUserUuid);
     }
 
-    private MenuItemResDto setActive(UUID uuid, boolean active) {
+    private MenuItemResDto setActive(UUID uuid, boolean active, UUID currentUserUuid) {
         MenuItem menuItem = findByUuid(uuid);
         menuItem.setActive(active);
         menuItemRepo.save(menuItem);
+        activityLogService.log(currentUserUuid, (active ? "Reactivated" : "Deactivated") + " menu item " + menuItem.getName());
 
         return toResDto(menuItem);
     }

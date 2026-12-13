@@ -32,8 +32,8 @@ public class BackofficeUserController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BackofficeUserResDto createUser(@Valid @RequestBody CreateBackofficeUserReqDto request) {
-        return backofficeUserService.createUser(request);
+    public BackofficeUserResDto createUser(@Valid @RequestBody CreateBackofficeUserReqDto request, Authentication authentication) {
+        return backofficeUserService.createUser(request, currentUserUuid(authentication));
     }
 
     @GetMapping
