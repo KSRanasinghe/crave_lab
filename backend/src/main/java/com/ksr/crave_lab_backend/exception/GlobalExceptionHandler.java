@@ -34,4 +34,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResDto> handleCannotModifySelf(CannotModifySelfException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto(ex.getMessage()));
     }
+
+    @ExceptionHandler(InvalidDateRangeException.class)
+    public ResponseEntity<ErrorResDto> handleInvalidDateRange(InvalidDateRangeException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto(ex.getMessage()));
+    }
 }
