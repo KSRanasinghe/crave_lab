@@ -1,5 +1,6 @@
 package com.ksr.crave_lab_backend.model;
 
+import com.ksr.crave_lab_backend.model.enums.PaymentMethod;
 import com.ksr.crave_lab_backend.model.enums.PaymentStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -32,6 +33,9 @@ public class Payment extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private PaymentStatus status;
+
+    @Enumerated(EnumType.STRING)
+    private PaymentMethod paymentMethod;
 
     // The Stripe PaymentIntent id, so we can look this payment up on Stripe's side.
     private String stripePaymentIntentId;
