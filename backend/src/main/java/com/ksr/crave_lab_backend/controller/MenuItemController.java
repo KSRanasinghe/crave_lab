@@ -57,6 +57,20 @@ public class MenuItemController {
         return menuItemService.reactivateMenuItem(uuid, currentUserUuid(authentication));
     }
 
+    // Kitchen's job (see PRD 5.3), not Super Admin's - overrides the
+    // class-level role for just these two endpoints.
+    @PatchMapping("/{uuid}/out-of-stock")
+    @PreAuthorize("hasRole('KITCHEN')")
+    public MenuItemResDto setOutOfStock(@PathVariable UUID uuid, Authentication authentication) {
+        return menuItemService.setOutOfStock(uuid, currentUserUuid(authentication));
+    }
+
+    @PatchMapping("/{uuid}/back-in-stock")
+    @PreAuthorize("hasRole('KITCHEN')")
+    public MenuItemResDto setBackInStock(@PathVariable UUID uuid, Authentication authentication) {
+        return menuItemService.setBackInStock(uuid, currentUserUuid(authentication));
+    }
+
     // The JWT's subject (set in JwtAuthenticationFilter) is the logged-in user's public uuid.
     private UUID currentUserUuid(Authentication authentication) {
         return UUID.fromString(authentication.getName());

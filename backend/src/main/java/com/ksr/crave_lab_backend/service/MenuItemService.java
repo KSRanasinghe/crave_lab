@@ -73,6 +73,24 @@ public class MenuItemService {
         return setActive(uuid, true, currentUserUuid);
     }
 
+    // Kitchen marking an item temporarily unavailable
+    public MenuItemResDto setOutOfStock(UUID uuid, UUID currentUserUuid) {
+        return setInStock(uuid, false, currentUserUuid);
+    }
+
+    public MenuItemResDto setBackInStock(UUID uuid, UUID currentUserUuid) {
+        return setInStock(uuid, true, currentUserUuid);
+    }
+
+    private MenuItemResDto setInStock(UUID uuid, boolean inStock, UUID currentUserUuid) {
+        MenuItem menuItem = findByUuid(uuid);
+        menuItem.setInStock(inStock);
+        menuItemRepo.save(menuItem);
+        activityLogService.log(currentUserUuid, (inStock ? "Marked back in stock: " : "Marked out of stock: ") + menuItem.getName());
+
+        return toResDto(menuItem);
+    }
+
     private MenuItemResDto setActive(UUID uuid, boolean active, UUID currentUserUuid) {
         MenuItem menuItem = findByUuid(uuid);
         menuItem.setActive(active);

@@ -100,6 +100,22 @@ public class OrderService {
                 .toList();
     }
 
+    // Kitchen's queue (see PRD 5.3): orders not yet handed off to Cashier,
+    // oldest first (the order they arrived in), optionally filtered to
+    // Delivery vs Pickup.
+    public List<OrderResDto> listKitchenQueue(OrderType orderTypeFilter) {
+        List<OrderStatus> activeStatuses = List.of(OrderStatus.PENDING, OrderStatus.PREPARING);
+        List<Order> orders = orderTypeFilter == null
+                ? orderRepo.findByStatusInOrderByCreatedAtAsc(activeStatuses)
+                : orderRepo.findByStatusInAndOrderTypeOrderByCreatedAtAsc(activeStatuses, orderTypeFilter);
+
+        return orders.stream().map(this::toResDto).toList();
+    }
+
+    public OrderResDto getOrder(UUID uuid) {
+        return toResDto(findByUuid(uuid));
+    }
+
     // Tries the query as an order number first, otherwise searches by
     // customer name/phone (see PRD 5.2).
     public List<OrderResDto> searchOrders(String query) {
@@ -154,10 +170,21 @@ public class OrderService {
         return transitionStatus(uuid, OrderType.PICKUP, OrderStatus.READY_FOR_PICKUP, OrderStatus.PICKED_UP, currentUserUuid);
     }
 
+    // Kitchen's two transitions (see PRD 5.3) - unlike Cashier's, these
+    // apply the same way regardless of Delivery vs Pickup, so no order
+    // type is required here.
+    public OrderResDto startPreparing(UUID uuid, UUID currentUserUuid) {
+        return transitionStatus(uuid, null, OrderStatus.PENDING, OrderStatus.PREPARING, currentUserUuid);
+    }
+
+    public OrderResDto completeOrder(UUID uuid, UUID currentUserUuid) {
+        return transitionStatus(uuid, null, OrderStatus.PREPARING, OrderStatus.COMPLETED, currentUserUuid);
+    }
+
     private OrderResDto transitionStatus(UUID uuid, OrderType requiredType, OrderStatus requiredCurrentStatus,
                                           OrderStatus newStatus, UUID currentUserUuid) {
         Order order = findByUuid(uuid);
-        if (order.getOrderType() != requiredType) {
+        if (requiredType != null && order.getOrderType() != requiredType) {
             throw new InvalidOrderOperationException("This action only applies to " + requiredType + " orders");
         }
         if (order.getStatus() != requiredCurrentStatus) {
