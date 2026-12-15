@@ -22,54 +22,61 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-// Cashier (and Super Admin, who can see everything Cashier can) managing
-// orders (see PRD 5.2).
+// Viewing/searching orders is both Cashier's (5.2) and Super Admin's (5.1)
+// job. Creating or changing an order is Cashier's job only
 @RestController
 @RequestMapping("/api/backoffice/orders")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('CASHIER', 'SUPER_ADMIN')")
 public class OrderController {
 
     private final OrderService orderService;
 
     @PostMapping("/walk-in")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('CASHIER')")
     public OrderResDto createWalkInOrder(@Valid @RequestBody WalkInOrderReqDto request, Authentication authentication) {
         return orderService.createWalkInOrder(request, currentUserUuid(authentication));
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('CASHIER', 'SUPER_ADMIN')")
     public List<OrderResDto> listOrders() {
         return orderService.listOrders();
     }
 
     @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('CASHIER', 'SUPER_ADMIN')")
     public List<OrderResDto> searchOrders(@RequestParam String query) {
         return orderService.searchOrders(query);
     }
 
     @PatchMapping("/{uuid}/mark-paid")
+    @PreAuthorize("hasRole('CASHIER')")
     public OrderResDto markOrderPaid(@PathVariable UUID uuid, @Valid @RequestBody MarkOrderPaidReqDto request,
                                       Authentication authentication) {
         return orderService.markOrderPaid(uuid, request, currentUserUuid(authentication));
     }
 
     @PatchMapping("/{uuid}/out-for-delivery")
+    @PreAuthorize("hasRole('CASHIER')")
     public OrderResDto setOutForDelivery(@PathVariable UUID uuid, Authentication authentication) {
         return orderService.setOutForDelivery(uuid, currentUserUuid(authentication));
     }
 
     @PatchMapping("/{uuid}/delivered")
+    @PreAuthorize("hasRole('CASHIER')")
     public OrderResDto setDelivered(@PathVariable UUID uuid, Authentication authentication) {
         return orderService.setDelivered(uuid, currentUserUuid(authentication));
     }
 
     @PatchMapping("/{uuid}/ready-for-pickup")
+    @PreAuthorize("hasRole('CASHIER')")
     public OrderResDto setReadyForPickup(@PathVariable UUID uuid, Authentication authentication) {
         return orderService.setReadyForPickup(uuid, currentUserUuid(authentication));
     }
 
     @PatchMapping("/{uuid}/picked-up")
+    @PreAuthorize("hasRole('CASHIER')")
     public OrderResDto setPickedUp(@PathVariable UUID uuid, Authentication authentication) {
         return orderService.setPickedUp(uuid, currentUserUuid(authentication));
     }
