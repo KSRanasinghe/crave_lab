@@ -18,4 +18,7 @@ public interface OrderRepo extends JpaRepository<Order, Long> {
 
     // Used when a request comes in with an order's public uuid (e.g. order tracking page).
     Optional<Order> findByUuid(UUID uuid);
+
+    // Used by Cashier's order search (see PRD 5.2) when the query isn't a plain order number.
+    List<Order> findByCustomer_PhoneContainingOrCustomer_NameContainingIgnoreCase(String phone, String name);
 }

@@ -39,4 +39,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResDto> handleInvalidDateRange(InvalidDateRangeException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto(ex.getMessage()));
     }
+
+    @ExceptionHandler(InvalidOrderOperationException.class)
+    public ResponseEntity<ErrorResDto> handleInvalidOrderOperation(InvalidOrderOperationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto(ex.getMessage()));
+    }
 }
