@@ -3,6 +3,7 @@ package com.ksr.crave_lab_backend.controller;
 import com.ksr.crave_lab_backend.dto.MarkOrderPaidReqDto;
 import com.ksr.crave_lab_backend.dto.OrderResDto;
 import com.ksr.crave_lab_backend.dto.WalkInOrderReqDto;
+import com.ksr.crave_lab_backend.model.enums.OrderType;
 import com.ksr.crave_lab_backend.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +51,19 @@ public class OrderController {
         return orderService.searchOrders(query);
     }
 
+    // Kitchen's queue, oldest first, optionally filtered to Delivery vs Pickup (see PRD 5.3).
+    @GetMapping("/kitchen-queue")
+    @PreAuthorize("hasRole('KITCHEN')")
+    public List<OrderResDto> listKitchenQueue(@RequestParam(required = false) OrderType orderType) {
+        return orderService.listKitchenQueue(orderType);
+    }
+
+    @GetMapping("/{uuid}")
+    @PreAuthorize("hasAnyRole('CASHIER', 'SUPER_ADMIN', 'KITCHEN')")
+    public OrderResDto getOrder(@PathVariable UUID uuid) {
+        return orderService.getOrder(uuid);
+    }
+
     @PatchMapping("/{uuid}/mark-paid")
     @PreAuthorize("hasRole('CASHIER')")
     public OrderResDto markOrderPaid(@PathVariable UUID uuid, @Valid @RequestBody MarkOrderPaidReqDto request,
@@ -79,6 +93,18 @@ public class OrderController {
     @PreAuthorize("hasRole('CASHIER')")
     public OrderResDto setPickedUp(@PathVariable UUID uuid, Authentication authentication) {
         return orderService.setPickedUp(uuid, currentUserUuid(authentication));
+    }
+
+    @PatchMapping("/{uuid}/start-preparing")
+    @PreAuthorize("hasRole('KITCHEN')")
+    public OrderResDto startPreparing(@PathVariable UUID uuid, Authentication authentication) {
+        return orderService.startPreparing(uuid, currentUserUuid(authentication));
+    }
+
+    @PatchMapping("/{uuid}/complete")
+    @PreAuthorize("hasRole('KITCHEN')")
+    public OrderResDto completeOrder(@PathVariable UUID uuid, Authentication authentication) {
+        return orderService.completeOrder(uuid, currentUserUuid(authentication));
     }
 
     // The JWT's subject (set in JwtAuthenticationFilter) is the logged-in user's public uuid.
