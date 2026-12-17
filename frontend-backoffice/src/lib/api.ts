@@ -20,7 +20,7 @@ api.interceptors.request.use((config) => {
 // the first refresh call would fail and log the user out for no reason.
 let refreshPromise: Promise<LoginResponse> | null = null
 
-function refreshAccessToken(refreshToken: string): Promise<LoginResponse> {
+export function refreshAccessToken(refreshToken: string): Promise<LoginResponse> {
     if (!refreshPromise) {
         refreshPromise = axios
             .post<LoginResponse>(`${import.meta.env.VITE_API_BASE_URL}/api/backoffice/auth/refresh`, { refreshToken })

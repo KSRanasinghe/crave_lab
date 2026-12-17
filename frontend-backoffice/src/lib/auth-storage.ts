@@ -1,6 +1,7 @@
 import type { BackofficeRole } from "@/types/auth"
 
 const STORAGE_KEY = "crave-lab-backoffice-auth"
+const AUTH_CLEARED_EVENT = "crave-lab-auth-cleared"
 
 export type StoredAuth = {
     accessToken: string
@@ -27,4 +28,33 @@ export function setStoredAuth(auth: StoredAuth) {
 
 export function clearStoredAuth() {
     localStorage.removeItem(STORAGE_KEY)
+    // api.ts clears storage from a plain interceptor, which has no way to
+    // reach into AuthContext's React state directly - this event is how it
+    // tells AuthProvider to forget the user too, so the UI doesn't keep
+    // showing someone as logged in after their session is gone.
+    window.dispatchEvent(new Event(AUTH_CLEARED_EVENT))
+}
+
+export function onAuthCleared(callback: () => void) {
+    window.addEventListener(AUTH_CLEARED_EVENT, callback)
+    return () => window.removeEventListener(AUTH_CLEARED_EVENT, callback)
+}
+
+// Reads a JWT's exp claim (seconds since epoch) without checking its
+// signature - good enough for a client-side "is this obviously stale"
+// check; the backend still does the real verification on every request.
+function decodeJwtExpiryMs(token: string): number | null {
+    try {
+        const payload = token.split(".")[1]
+        const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"))
+        const exp = JSON.parse(json).exp
+        return typeof exp === "number" ? exp * 1000 : null
+    } catch {
+        return null
+    }
+}
+
+export function isAccessTokenExpired(auth: StoredAuth): boolean {
+    const expiryMs = decodeJwtExpiryMs(auth.accessToken)
+    return expiryMs === null || Date.now() >= expiryMs
 }

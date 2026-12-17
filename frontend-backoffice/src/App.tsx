@@ -1,5 +1,5 @@
 import { Toaster } from 'react-hot-toast'
-import { createBrowserRouter } from "react-router"
+import { createBrowserRouter, Navigate } from "react-router"
 import { RouterProvider } from "react-router/dom"
 import Home from './pages/Home'
 import Login from './pages/Login'
@@ -17,6 +17,9 @@ const router = createBrowserRouter([
         element: <ProtectedRoute />,
         children: [{ path: "/", element: <Home /> }],
     },
+    // Any unknown URL just bounces to "/" - ProtectedRoute/GuestRoute then
+    // sort out whether that means the real home page or the login page.
+    { path: "*", element: <Navigate to="/" replace /> },
 ])
 
 function App() {
