@@ -22,21 +22,23 @@ public interface PaymentRepo extends JpaRepository<Payment, Long> {
     // by row into Java, so this stays fast no matter how many payments pile
     // up over time. Grouped by paid_at (when the money actually came in),
     // not createdAt, so a walk-in order paid days after it's taken still
-    // counts on the day it was actually paid.
-    @Query(value = "SELECT TO_CHAR(DATE_TRUNC('day', paid_at), 'YYYY-MM-DD') AS label, SUM(amount) AS revenue " +
-            "FROM payments WHERE status = 'SUCCEEDED' AND paid_at >= :since " +
+    // counts on the day it was actually paid. paid_at is converted to
+    // Sri Lanka local time before truncating, so the day/month boundaries
+    // match the business's actual calendar day, not the DB's own timezone.
+    @Query(value = "SELECT TO_CHAR(DATE_TRUNC('day', paid_at AT TIME ZONE 'Asia/Colombo'), 'YYYY-MM-DD') AS label, SUM(amount) AS revenue " +
+            "FROM payments WHERE status = :status AND paid_at >= :since " +
             "GROUP BY 1 ORDER BY 1", nativeQuery = true)
-    List<RevenuePoint> findDailyRevenue(@Param("since") Instant since);
+    List<RevenuePoint> findDailyRevenue(@Param("since") Instant since, @Param("status") String status);
 
-    @Query(value = "SELECT TO_CHAR(DATE_TRUNC('month', paid_at), 'YYYY-MM') AS label, SUM(amount) AS revenue " +
-            "FROM payments WHERE status = 'SUCCEEDED' AND paid_at >= :since " +
+    @Query(value = "SELECT TO_CHAR(DATE_TRUNC('month', paid_at AT TIME ZONE 'Asia/Colombo'), 'YYYY-MM') AS label, SUM(amount) AS revenue " +
+            "FROM payments WHERE status = :status AND paid_at >= :since " +
             "GROUP BY 1 ORDER BY 1", nativeQuery = true)
-    List<RevenuePoint> findMonthlyRevenue(@Param("since") Instant since);
+    List<RevenuePoint> findMonthlyRevenue(@Param("since") Instant since, @Param("status") String status);
 
-    @Query(value = "SELECT TO_CHAR(DATE_TRUNC('year', paid_at), 'YYYY') AS label, SUM(amount) AS revenue " +
-            "FROM payments WHERE status = 'SUCCEEDED' " +
+    @Query(value = "SELECT TO_CHAR(DATE_TRUNC('year', paid_at AT TIME ZONE 'Asia/Colombo'), 'YYYY') AS label, SUM(amount) AS revenue " +
+            "FROM payments WHERE status = :status " +
             "GROUP BY 1 ORDER BY 1", nativeQuery = true)
-    List<RevenuePoint> findAnnualRevenue();
+    List<RevenuePoint> findAnnualRevenue(@Param("status") String status);
 
     interface RevenuePoint {
         String getLabel();

@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
@@ -17,10 +18,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 // Payment for one order, via Stripe test/sandbox mode (see PRD 4.4).
+// Indexed on (status, paid_at) for the revenue reports (see PRD 5.1), which
+// filter and group by exactly those two columns.
 @Getter
 @Setter
 @Entity
-@Table(name = "payments")
+@Table(name = "payments", indexes = @Index(name = "idx_payments_status_paid_at", columnList = "status, paid_at"))
 public class Payment extends BaseEntity {
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
