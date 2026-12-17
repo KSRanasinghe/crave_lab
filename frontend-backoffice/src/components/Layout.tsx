@@ -1,4 +1,4 @@
-import { useLocation, NavLink, Outlet } from "react-router"
+import { useMatch, NavLink, Outlet } from "react-router"
 import { LogOut, Moon, Sun, UtensilsCrossed } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/sidebar"
 import { useAuth } from "@/context/auth-context"
 import { useTheme } from "@/components/theme-provider"
-import { NAV_ITEMS } from "@/lib/nav-items"
+import { NAV_ITEMS, type NavItem } from "@/lib/nav-items"
 
 // Nice-to-read label for a role, e.g. "SUPER_ADMIN" -> "Super Admin".
 function formatRole(role: string) {
@@ -27,10 +27,32 @@ function formatRole(role: string) {
         .join(" ")
 }
 
+// Lets react-router decide what counts as "on this page" instead of a
+// hand-rolled string check - it matches on real path segments, so e.g.
+// "/orders" won't also light up for an unrelated "/orders-archive".
+function NavItemLink({ to, label, icon: Icon }: NavItem) {
+    const match = useMatch(to === "/" ? "/" : `${to}/*`)
+
+    return (
+        <SidebarMenuItem>
+            <SidebarMenuButton
+                asChild
+                isActive={!!match}
+                tooltip={label}
+                className="data-active:bg-sidebar-primary! data-active:text-black!"
+            >
+                <NavLink to={to}>
+                    <Icon />
+                    <span>{label}</span>
+                </NavLink>
+            </SidebarMenuButton>
+        </SidebarMenuItem>
+    )
+}
+
 export default function Layout() {
     const { auth, logout } = useAuth()
     const { theme, setTheme } = useTheme()
-    const { pathname } = useLocation()
 
     const items = NAV_ITEMS.filter((item) => auth && item.roles.includes(auth.role))
 
@@ -47,20 +69,8 @@ export default function Layout() {
                 <SidebarContent>
                     <SidebarGroup>
                         <SidebarMenu>
-                            {items.map(({ to, label, icon: Icon }) => (
-                                <SidebarMenuItem key={to}>
-                                    <SidebarMenuButton
-                                        asChild
-                                        isActive={to === "/" ? pathname === "/" : pathname.startsWith(to)}
-                                        tooltip={label}
-                                        className="data-active:bg-sidebar-primary! data-active:text-black!"
-                                    >
-                                        <NavLink to={to}>
-                                            <Icon />
-                                            <span>{label}</span>
-                                        </NavLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
+                            {items.map((item) => (
+                                <NavItemLink key={item.to} {...item} />
                             ))}
                         </SidebarMenu>
                     </SidebarGroup>
