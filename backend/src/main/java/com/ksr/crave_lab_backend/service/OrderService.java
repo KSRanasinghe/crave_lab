@@ -51,7 +51,8 @@ public class OrderService {
     // rolled back - otherwise an empty, orphaned order would be left behind.
     @Transactional
     public OrderResDto createWalkInOrder(WalkInOrderReqDto request, UUID currentUserUuid) {
-        Customer customer = customerService.findOrCreateWalkIn(request.getCustomerName(), request.getCustomerPhone());
+        Customer customer = customerService.findOrCreateWalkIn(
+                request.getCustomerTitle(), request.getCustomerName(), request.getCustomerPhone());
 
         Order order = new Order();
         order.setCustomer(customer);
@@ -89,7 +90,7 @@ public class OrderService {
         payment.setStatus(PaymentStatus.PENDING);
         paymentRepo.save(payment);
 
-        activityLogService.log(currentUserUuid, "Placed walk-in order #" + order.getId() + " for " + customer.getName());
+        activityLogService.log(currentUserUuid, "Placed walk-in order #" + order.getId() + " for " + fullName(customer));
 
         return toResDto(order);
     }
@@ -126,8 +127,7 @@ public class OrderService {
                     .map(order -> List.of(toResDto(order)))
                     .orElse(List.of());
         } catch (NumberFormatException notAnOrderNumber) {
-            List<Order> matches = orderRepo
-                    .findByCustomer_PhoneContainingOrCustomer_NameContainingIgnoreCase(trimmed, trimmed);
+            List<Order> matches = orderRepo.searchByCustomerPhoneOrName(trimmed);
             return matches.stream().map(this::toResDto).toList();
         }
     }
@@ -204,6 +204,16 @@ public class OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
     }
 
+    // Cashier's walk-in flow only collects one name field into firstName
+    // (see CustomerService.findOrCreateWalkIn) - joining the parts that
+    // exist keeps this working whether or not lastName/title are set.
+    private String fullName(Customer customer) {
+        return java.util.stream.Stream.of(customer.getTitle(), customer.getFirstName(), customer.getLastName())
+                .filter(part -> part != null && !part.isBlank())
+                .reduce((a, b) -> a + " " + b)
+                .orElse(null);
+    }
+
     private OrderResDto toResDto(Order order) {
         List<OrderItem> items = orderItemRepo.findByOrderId(order.getId());
         Payment payment = paymentRepo.findByOrderId(order.getId()).orElse(null);
@@ -211,8 +221,8 @@ public class OrderService {
         return OrderResDto.builder()
                 .uuid(order.getUuid())
                 .orderNumber(order.getId())
-                .customerName(order.getCustomer().getName())
-                .customerPhone(order.getCustomer().getPhone())
+                .customerName(fullName(order.getCustomer()))
+                .customerPhone(order.getCustomer().getCustomerPhone().getPhone())
                 .orderType(order.getOrderType())
                 .status(order.getStatus())
                 .deliveryFee(order.getDeliveryFee())
