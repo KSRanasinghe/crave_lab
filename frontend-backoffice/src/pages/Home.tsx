@@ -1,20 +1,17 @@
-import { Button } from "@/components/ui/button"
 import { useAuth } from "@/context/auth-context"
 
-// Placeholder home page - real dashboard screens (per role) are added in
-// later feature branches (#38-40). This just proves login/logout works.
+// Dashboard landing page. Real per-role widgets (orders overview, revenue
+// snapshot, etc.) are added in later feature branches (#38-40) - this just
+// gives a welcoming home for now, inside the shared Layout shell.
 export default function Home() {
-    const { auth, logout } = useAuth()
+    const { auth } = useAuth()
 
     return (
-        <div className="flex min-h-screen flex-col items-center justify-center gap-4">
-            <h1 className="text-2xl font-semibold">Crave Lab - Back Office</h1>
-            <p className="text-muted-foreground">
-                Signed in as <span className="text-foreground font-medium">{auth?.username}</span> ({auth?.role})
+        <div>
+            <h1 className="text-2xl font-semibold">Welcome back, {auth?.username}</h1>
+            <p className="text-muted-foreground mt-1">
+                Use the menu to get to your tools - more will show up here as the dashboard grows.
             </p>
-            <Button variant="outline" onClick={logout}>
-                Log out
-            </Button>
         </div>
     )
 }

@@ -1,0 +1,112 @@
+import { useLocation, NavLink, Outlet } from "react-router"
+import { LogOut, Moon, Sun, UtensilsCrossed } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import {
+    Sidebar,
+    SidebarContent,
+    SidebarFooter,
+    SidebarGroup,
+    SidebarHeader,
+    SidebarInset,
+    SidebarMenu,
+    SidebarMenuButton,
+    SidebarMenuItem,
+    SidebarProvider,
+    SidebarTrigger,
+} from "@/components/ui/sidebar"
+import { useAuth } from "@/context/auth-context"
+import { useTheme } from "@/components/theme-provider"
+import { NAV_ITEMS } from "@/lib/nav-items"
+
+// Nice-to-read label for a role, e.g. "SUPER_ADMIN" -> "Super Admin".
+function formatRole(role: string) {
+    return role
+        .toLowerCase()
+        .split("_")
+        .map((word) => word[0].toUpperCase() + word.slice(1))
+        .join(" ")
+}
+
+export default function Layout() {
+    const { auth, logout } = useAuth()
+    const { theme, setTheme } = useTheme()
+    const { pathname } = useLocation()
+
+    const items = NAV_ITEMS.filter((item) => auth && item.roles.includes(auth.role))
+
+    return (
+        <SidebarProvider>
+            <Sidebar collapsible="icon">
+                <SidebarHeader>
+                    <div className="flex items-center gap-2 px-2 py-1 font-semibold">
+                        <UtensilsCrossed className="text-primary size-5 shrink-0" />
+                        <span className="group-data-[collapsible=icon]:hidden">Crave Lab</span>
+                    </div>
+                </SidebarHeader>
+
+                <SidebarContent>
+                    <SidebarGroup>
+                        <SidebarMenu>
+                            {items.map(({ to, label, icon: Icon }) => (
+                                <SidebarMenuItem key={to}>
+                                    <SidebarMenuButton
+                                        asChild
+                                        isActive={to === "/" ? pathname === "/" : pathname.startsWith(to)}
+                                        tooltip={label}
+                                        className="data-active:bg-sidebar-primary! data-active:text-black!"
+                                    >
+                                        <NavLink to={to}>
+                                            <Icon />
+                                            <span>{label}</span>
+                                        </NavLink>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            ))}
+                        </SidebarMenu>
+                    </SidebarGroup>
+                </SidebarContent>
+
+                <SidebarFooter>
+                    <div className="flex items-center gap-2 px-2 py-1 group-data-[collapsible=icon]:hidden">
+                        <div className="bg-sidebar-primary/15 text-sidebar-primary flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold">
+                            {auth?.username?.[0]?.toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                            <p className="truncate text-sm font-medium">{auth?.username}</p>
+                            <p className="text-muted-foreground text-xs">{auth ? formatRole(auth.role) : ""}</p>
+                        </div>
+                    </div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full justify-start gap-2 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2!"
+                        onClick={logout}
+                    >
+                        <LogOut className="size-4 shrink-0" />
+                        <span className="group-data-[collapsible=icon]:hidden">Log out</span>
+                    </Button>
+                </SidebarFooter>
+            </Sidebar>
+
+            <SidebarInset>
+                <header className="flex items-center justify-between border-b px-4 py-3">
+                    <SidebarTrigger />
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Toggle theme"
+                        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                    >
+                        <Sun className="size-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
+                        <Moon className="absolute size-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
+                    </Button>
+                </header>
+
+                <main className="flex-1 p-4 md:p-6">
+                    <Outlet />
+                </main>
+            </SidebarInset>
+        </SidebarProvider>
+    )
+}
