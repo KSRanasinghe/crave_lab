@@ -3,11 +3,16 @@ import { createBrowserRouter, Navigate } from "react-router"
 import { RouterProvider } from "react-router/dom"
 import Home from './pages/Home'
 import Login from './pages/Login'
+import ComingSoon from './pages/ComingSoon'
 import ProtectedRoute from './components/ProtectedRoute'
 import GuestRoute from './components/GuestRoute'
+import RoleRoute from './components/RoleRoute'
+import Layout from './components/Layout'
 import { AuthProvider } from './context/AuthContext'
+import { TooltipProvider } from '@/components/ui/tooltip'
 
-// More routes (dashboard, orders, etc.) get added in their own feature branches
+// The actual screens for most of these routes aren't built yet (#38-40) -
+// ComingSoon is a placeholder so the nav/routing can be wired up now.
 const router = createBrowserRouter([
     {
         element: <GuestRoute />,
@@ -15,7 +20,30 @@ const router = createBrowserRouter([
     },
     {
         element: <ProtectedRoute />,
-        children: [{ path: "/", element: <Home /> }],
+        children: [
+            {
+                element: <Layout />,
+                children: [
+                    { path: "/", element: <Home /> },
+                    { path: "/orders", element: <ComingSoon title="Orders" /> },
+                    {
+                        element: <RoleRoute allow={["SUPER_ADMIN"]} />,
+                        children: [
+                            { path: "/revenue", element: <ComingSoon title="Revenue" /> },
+                            { path: "/menu", element: <ComingSoon title="Menu" /> },
+                            { path: "/promotions", element: <ComingSoon title="Promotions" /> },
+                            { path: "/staff", element: <ComingSoon title="Staff" /> },
+                            { path: "/activity-log", element: <ComingSoon title="Activity Log" /> },
+                            { path: "/settings", element: <ComingSoon title="Settings" /> },
+                        ],
+                    },
+                    {
+                        element: <RoleRoute allow={["KITCHEN"]} />,
+                        children: [{ path: "/stock", element: <ComingSoon title="Stock" /> }],
+                    },
+                ],
+            },
+        ],
     },
     // Any unknown URL just bounces to "/" - ProtectedRoute/GuestRoute then
     // sort out whether that means the real home page or the login page.
@@ -25,8 +53,10 @@ const router = createBrowserRouter([
 function App() {
     return (
         <AuthProvider>
-            <Toaster position='top-right' />
-            <RouterProvider router={router} />
+            <TooltipProvider>
+                <Toaster position='top-right' />
+                <RouterProvider router={router} />
+            </TooltipProvider>
         </AuthProvider>
     )
 }
