@@ -4,6 +4,7 @@ import { RouterProvider } from "react-router/dom"
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Accounts from './pages/Accounts'
+import SettingsPage from './pages/Settings'
 import ComingSoon from './pages/ComingSoon'
 import ProtectedRoute from './components/ProtectedRoute'
 import GuestRoute from './components/GuestRoute'
@@ -35,7 +36,7 @@ const router = createBrowserRouter([
                             { path: "/promotions", element: <ComingSoon title="Promotions" /> },
                             { path: "/accounts", element: <Accounts /> },
                             { path: "/activity-log", element: <ComingSoon title="Activity Log" /> },
-                            { path: "/settings", element: <ComingSoon title="Settings" /> },
+                            { path: "/settings", element: <SettingsPage /> },
                         ],
                     },
                     {
