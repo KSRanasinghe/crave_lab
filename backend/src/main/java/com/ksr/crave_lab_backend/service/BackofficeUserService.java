@@ -2,6 +2,7 @@ package com.ksr.crave_lab_backend.service;
 
 import com.ksr.crave_lab_backend.dto.BackofficeUserResDto;
 import com.ksr.crave_lab_backend.dto.CreateBackofficeUserReqDto;
+import com.ksr.crave_lab_backend.dto.GeneratePasswordResDto;
 import com.ksr.crave_lab_backend.dto.UpdateOwnCredentialsReqDto;
 import com.ksr.crave_lab_backend.exception.CannotModifySelfException;
 import com.ksr.crave_lab_backend.exception.DuplicateUsernameException;
@@ -13,13 +14,20 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.security.SecureRandom;
 import java.util.List;
 import java.util.UUID;
 
-// Super Admin managing staff accounts (see PRD 5.1).
+// Super Admin managing backoffice login accounts (see PRD 5.1).
 @Service
 @RequiredArgsConstructor
 public class BackofficeUserService {
+
+    // Excludes visually-confusable characters (0/O, 1/I/l) since this is
+    // meant to be read out or typed by hand, like a generated password should be.
+    private static final String PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    private static final int GENERATED_PASSWORD_LENGTH = 12;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final BackofficeUserRepo backofficeUserRepo;
     private final PasswordEncoder passwordEncoder;
@@ -72,6 +80,38 @@ public class BackofficeUserService {
         activityLogService.log(currentUserUuid, (active ? "Reactivated" : "Deactivated") + " staff user " + user.getUsername());
 
         return toResDto(user);
+    }
+
+    // Generates a brand new password for a staff account that's locked out
+    // (e.g. forgot their password) and returns it once, in the clear, so the
+    // Super Admin can hand it to that staff member - only its hash is kept
+    // after this. Mirrors the self-service /me flow but for someone else's
+    // account, so it's blocked for your own (use /me for that instead).
+    public GeneratePasswordResDto generateNewPassword(UUID targetUuid, UUID currentUserUuid) {
+        if (targetUuid.equals(currentUserUuid)) {
+            throw new CannotModifySelfException("Use your own account settings to change your own password");
+        }
+
+        BackofficeUser user = backofficeUserRepo.findByUuid(targetUuid)
+                .orElseThrow(() -> new ResourceNotFoundException("Staff user not found"));
+
+        String newPassword = generatePassword();
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        backofficeUserRepo.save(user);
+        activityLogService.log(currentUserUuid, "Generated a new password for staff user " + user.getUsername());
+
+        return GeneratePasswordResDto.builder()
+                .username(user.getUsername())
+                .newPassword(newPassword)
+                .build();
+    }
+
+    private String generatePassword() {
+        StringBuilder password = new StringBuilder(GENERATED_PASSWORD_LENGTH);
+        for (int i = 0; i < GENERATED_PASSWORD_LENGTH; i++) {
+            password.append(PASSWORD_CHARS.charAt(RANDOM.nextInt(PASSWORD_CHARS.length())));
+        }
+        return password.toString();
     }
 
     // A Super Admin changing their own username/password (see PRD 3.2).

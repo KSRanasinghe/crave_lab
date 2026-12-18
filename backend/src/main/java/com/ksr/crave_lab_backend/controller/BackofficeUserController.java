@@ -2,6 +2,7 @@ package com.ksr.crave_lab_backend.controller;
 
 import com.ksr.crave_lab_backend.dto.BackofficeUserResDto;
 import com.ksr.crave_lab_backend.dto.CreateBackofficeUserReqDto;
+import com.ksr.crave_lab_backend.dto.GeneratePasswordResDto;
 import com.ksr.crave_lab_backend.dto.UpdateOwnCredentialsReqDto;
 import com.ksr.crave_lab_backend.service.BackofficeUserService;
 import jakarta.validation.Valid;
@@ -49,6 +50,11 @@ public class BackofficeUserController {
     @PatchMapping("/{uuid}/reactivate")
     public BackofficeUserResDto reactivateUser(@PathVariable UUID uuid, Authentication authentication) {
         return backofficeUserService.reactivateUser(uuid, currentUserUuid(authentication));
+    }
+
+    @PatchMapping("/{uuid}/generate-password")
+    public GeneratePasswordResDto generateNewPassword(@PathVariable UUID uuid, Authentication authentication) {
+        return backofficeUserService.generateNewPassword(uuid, currentUserUuid(authentication));
     }
 
     @PatchMapping("/me")
