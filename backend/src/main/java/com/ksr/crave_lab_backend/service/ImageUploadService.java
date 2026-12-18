@@ -10,6 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 // Uploads a file to Cloudinary and hands back its URL (see PRD "Tech Stack").
@@ -28,7 +29,7 @@ public class ImageUploadService {
         if (file == null || file.isEmpty()) {
             throw new InvalidFileUploadException("No file was uploaded.");
         }
-        if (!ALLOWED_CONTENT_TYPES.contains(file.getContentType())) {
+        if (!ALLOWED_CONTENT_TYPES.contains(Objects.requireNonNullElse(file.getContentType(), ""))) {
             throw new InvalidFileUploadException("Only JPEG, PNG or WebP images are allowed.");
         }
         if (file.getSize() > MAX_FILE_SIZE_BYTES) {
@@ -40,7 +41,7 @@ public class ImageUploadService {
                     "folder", "crave-lab/menu-items",
                     "resource_type", "image"));
             return new UploadResDto((String) result.get("secure_url"));
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             throw new InvalidFileUploadException("Failed to upload the image. Please try again.");
         }
     }
