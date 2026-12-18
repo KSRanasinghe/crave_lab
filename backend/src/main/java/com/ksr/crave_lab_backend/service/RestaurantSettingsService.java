@@ -2,6 +2,7 @@ package com.ksr.crave_lab_backend.service;
 
 import com.ksr.crave_lab_backend.dto.RestaurantSettingsResDto;
 import com.ksr.crave_lab_backend.dto.UpdateRestaurantSettingsReqDto;
+import com.ksr.crave_lab_backend.exception.InvalidDateRangeException;
 import com.ksr.crave_lab_backend.model.RestaurantSettings;
 import com.ksr.crave_lab_backend.repo.RestaurantSettingsRepo;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,11 @@ public class RestaurantSettingsService {
     }
 
     public RestaurantSettingsResDto updateSettings(UpdateRestaurantSettingsReqDto request, UUID currentUserUuid) {
+        if (request.getOpenTime() != null && request.getCloseTime() != null
+                && !request.getCloseTime().isAfter(request.getOpenTime())) {
+            throw new InvalidDateRangeException("Closing time must be after opening time");
+        }
+
         RestaurantSettings settings = getOrCreateSettings();
 
         settings.setDeliveryFee(request.getDeliveryFee());
