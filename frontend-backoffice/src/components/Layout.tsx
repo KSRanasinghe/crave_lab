@@ -39,7 +39,7 @@ function NavItemLink({ to, label, icon: Icon }: NavItem) {
                 asChild
                 isActive={!!match}
                 tooltip={label}
-                className="data-active:bg-sidebar-primary! data-active:text-black!"
+                className="data-active:bg-sidebar-primary! data-active:text-sidebar-primary-foreground!"
             >
                 <NavLink to={to}>
                     <Icon />

@@ -16,7 +16,7 @@ export const NAV_ITEMS: NavItem[] = [
     { to: "/revenue", label: "Revenue", icon: TrendingUp, roles: ["SUPER_ADMIN"] },
     { to: "/menu", label: "Menu", icon: ChefHat, roles: ["SUPER_ADMIN"] },
     { to: "/promotions", label: "Promotions", icon: Tag, roles: ["SUPER_ADMIN"] },
-    { to: "/staff", label: "Staff", icon: Users, roles: ["SUPER_ADMIN"] },
+    { to: "/accounts", label: "Accounts", icon: Users, roles: ["SUPER_ADMIN"] },
     { to: "/activity-log", label: "Activity Log", icon: History, roles: ["SUPER_ADMIN"] },
     { to: "/settings", label: "Settings", icon: Settings, roles: ["SUPER_ADMIN"] },
     { to: "/stock", label: "Stock", icon: Package, roles: ["KITCHEN"] },
