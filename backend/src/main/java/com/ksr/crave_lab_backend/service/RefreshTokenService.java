@@ -7,11 +7,13 @@ import com.ksr.crave_lab_backend.repo.RefreshTokenRepo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.UUID;
 
 // Creates and rotates refresh tokens (see PRD 3.3).
 // Shared by both the customer side and the back office side - exactly one
@@ -60,6 +62,13 @@ public class RefreshTokenService {
         newToken.setCustomer(oldToken.getCustomer());
         newToken.setBackofficeUser(oldToken.getBackofficeUser());
         return Optional.of(save(newToken));
+    }
+
+    // Used when a backoffice account is locked out (password generated,
+    // deactivated) so an already-issued refresh token can't keep it alive.
+    @Transactional
+    public void revokeAllForBackofficeUser(UUID backofficeUserUuid) {
+        refreshTokenRepo.revokeAllForBackofficeUser(backofficeUserUuid);
     }
 
     private RefreshToken save(RefreshToken refreshToken) {

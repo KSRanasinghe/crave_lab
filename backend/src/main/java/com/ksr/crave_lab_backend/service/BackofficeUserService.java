@@ -32,6 +32,7 @@ public class BackofficeUserService {
     private final BackofficeUserRepo backofficeUserRepo;
     private final PasswordEncoder passwordEncoder;
     private final ActivityLogService activityLogService;
+    private final RefreshTokenService refreshTokenService;
 
     public BackofficeUserResDto createUser(CreateBackofficeUserReqDto request, UUID currentUserUuid) {
         if (backofficeUserRepo.findByUsername(request.getUsername()).isPresent()) {
@@ -77,6 +78,9 @@ public class BackofficeUserService {
 
         user.setActive(active);
         backofficeUserRepo.save(user);
+        if (!active) {
+            refreshTokenService.revokeAllForBackofficeUser(user.getUuid());
+        }
         activityLogService.log(currentUserUuid, (active ? "Reactivated" : "Deactivated") + " staff user " + user.getUsername());
 
         return toResDto(user);
@@ -98,6 +102,7 @@ public class BackofficeUserService {
         String newPassword = generatePassword();
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         backofficeUserRepo.save(user);
+        refreshTokenService.revokeAllForBackofficeUser(user.getUuid());
         activityLogService.log(currentUserUuid, "Generated a new password for staff user " + user.getUsername());
 
         return GeneratePasswordResDto.builder()
