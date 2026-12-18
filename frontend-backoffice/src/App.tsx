@@ -6,6 +6,7 @@ import Login from './pages/Login'
 import Accounts from './pages/Accounts'
 import SettingsPage from './pages/Settings'
 import ActivityLog from './pages/ActivityLog'
+import Menu from './pages/Menu'
 import ComingSoon from './pages/ComingSoon'
 import ProtectedRoute from './components/ProtectedRoute'
 import GuestRoute from './components/GuestRoute'
@@ -33,7 +34,7 @@ const router = createBrowserRouter([
                         element: <RoleRoute allow={["SUPER_ADMIN"]} />,
                         children: [
                             { path: "/revenue", element: <ComingSoon title="Revenue" /> },
-                            { path: "/menu", element: <ComingSoon title="Menu" /> },
+                            { path: "/menu", element: <Menu /> },
                             { path: "/promotions", element: <ComingSoon title="Promotions" /> },
                             { path: "/accounts", element: <Accounts /> },
                             { path: "/activity-log", element: <ActivityLog /> },
