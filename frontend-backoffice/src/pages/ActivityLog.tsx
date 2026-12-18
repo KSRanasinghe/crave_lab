@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { isAxiosError } from "axios"
 import toast from "react-hot-toast"
 import { ChevronLeft, ChevronRight } from "lucide-react"
@@ -17,13 +17,22 @@ function errorMessage(err: unknown, fallback: string) {
 export default function ActivityLog() {
     const [page, setPage] = useState(0)
     const [data, setData] = useState<ActivityLogPage | null>(null)
+    // Lets a response that's no longer for the current page be ignored, so
+    // clicking Next/Previous again before a slow request resolves can't let
+    // a stale response overwrite newer data.
+    const requestedPage = useRef(page)
 
     useEffect(() => {
+        requestedPage.current = page
         api
             .get<ActivityLogPage>("/api/backoffice/activity-log", { params: { page, size: PAGE_SIZE } })
-            .then((res) => setData(res.data))
+            .then((res) => {
+                if (requestedPage.current === page) setData(res.data)
+            })
             .catch((err) => toast.error(errorMessage(err, "Failed to load the activity log.")))
     }, [page])
+
+    const isLoading = data === null || data.page !== page
 
     return (
         <div className="space-y-6">
@@ -75,13 +84,13 @@ export default function ActivityLog() {
             {data !== null && data.totalPages > 1 && (
                 <div className="flex items-center justify-between">
                     <p className="text-muted-foreground text-sm">
-                        Page {data.page + 1} of {data.totalPages} ({data.totalElements} total)
+                        Page {page + 1} of {data.totalPages} ({data.totalElements} total)
                     </p>
                     <div className="flex gap-2">
                         <Button
                             variant="outline"
                             size="sm"
-                            disabled={page === 0}
+                            disabled={page === 0 || isLoading}
                             onClick={() => setPage((p) => p - 1)}
                         >
                             <ChevronLeft className="size-4" />
@@ -90,7 +99,7 @@ export default function ActivityLog() {
                         <Button
                             variant="outline"
                             size="sm"
-                            disabled={page + 1 >= data.totalPages}
+                            disabled={page + 1 >= data.totalPages || isLoading}
                             onClick={() => setPage((p) => p + 1)}
                         >
                             Next
