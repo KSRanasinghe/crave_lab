@@ -43,6 +43,13 @@ export default function SettingsPage() {
 
     async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
         e.preventDefault()
+
+        // "HH:mm" strings compare correctly as plain strings.
+        if (openTime && closeTime && closeTime <= openTime) {
+            toast.error("Closing time must be after opening time.")
+            return
+        }
+
         setIsSaving(true)
         try {
             const request: UpdateRestaurantSettingsRequest = {
