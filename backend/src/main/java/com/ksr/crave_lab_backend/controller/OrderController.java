@@ -1,6 +1,7 @@
 package com.ksr.crave_lab_backend.controller;
 
 import com.ksr.crave_lab_backend.dto.MarkOrderPaidReqDto;
+import com.ksr.crave_lab_backend.dto.OrderPageResDto;
 import com.ksr.crave_lab_backend.dto.OrderResDto;
 import com.ksr.crave_lab_backend.dto.WalkInOrderReqDto;
 import com.ksr.crave_lab_backend.model.enums.OrderType;
@@ -41,14 +42,19 @@ public class OrderController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('CASHIER', 'SUPER_ADMIN')")
-    public List<OrderResDto> listOrders() {
-        return orderService.listOrders();
+    public OrderPageResDto listOrders(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return orderService.listOrders(page, size);
     }
 
     @GetMapping("/search")
     @PreAuthorize("hasAnyRole('CASHIER', 'SUPER_ADMIN')")
-    public List<OrderResDto> searchOrders(@RequestParam String query) {
-        return orderService.searchOrders(query);
+    public OrderPageResDto searchOrders(
+            @RequestParam String query,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return orderService.searchOrders(query, page, size);
     }
 
     // Kitchen's queue, oldest first, optionally filtered to Delivery vs Pickup (see PRD 5.3).

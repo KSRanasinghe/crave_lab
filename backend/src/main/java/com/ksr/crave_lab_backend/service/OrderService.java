@@ -3,6 +3,7 @@ package com.ksr.crave_lab_backend.service;
 import com.ksr.crave_lab_backend.dto.MarkOrderPaidReqDto;
 import com.ksr.crave_lab_backend.dto.OrderItemReqDto;
 import com.ksr.crave_lab_backend.dto.OrderItemResDto;
+import com.ksr.crave_lab_backend.dto.OrderPageResDto;
 import com.ksr.crave_lab_backend.dto.OrderResDto;
 import com.ksr.crave_lab_backend.dto.WalkInOrderReqDto;
 import com.ksr.crave_lab_backend.exception.InvalidOrderOperationException;
@@ -20,7 +21,9 @@ import com.ksr.crave_lab_backend.repo.MenuItemRepo;
 import com.ksr.crave_lab_backend.repo.OrderItemRepo;
 import com.ksr.crave_lab_backend.repo.OrderRepo;
 import com.ksr.crave_lab_backend.repo.PaymentRepo;
+import com.ksr.crave_lab_backend.util.PaginationUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -95,10 +98,9 @@ public class OrderService {
         return toResDto(order);
     }
 
-    public List<OrderResDto> listOrders() {
-        return orderRepo.findAll(Sort.by(Sort.Direction.DESC, "createdAt")).stream()
-                .map(this::toResDto)
-                .toList();
+    public OrderPageResDto listOrders(int page, int size) {
+        Page<Order> result = orderRepo.findAll(PaginationUtil.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+        return toPageResDto(result);
     }
 
     // Kitchen's queue (see PRD 5.3): orders not yet handed off to Cashier,
@@ -119,17 +121,32 @@ public class OrderService {
 
     // Tries the query as an order number first, otherwise searches by
     // customer name/phone (see PRD 5.2).
-    public List<OrderResDto> searchOrders(String query) {
+    public OrderPageResDto searchOrders(String query, int page, int size) {
         String trimmed = query.trim();
         try {
             long orderNumber = Long.parseLong(trimmed);
-            return orderRepo.findById(orderNumber)
+            List<OrderResDto> match = orderRepo.findById(orderNumber)
                     .map(order -> List.of(toResDto(order)))
                     .orElse(List.of());
+            return OrderPageResDto.builder()
+                    .entries(match)
+                    .page(0)
+                    .totalPages(match.isEmpty() ? 0 : 1)
+                    .totalElements(match.size())
+                    .build();
         } catch (NumberFormatException notAnOrderNumber) {
-            List<Order> matches = orderRepo.searchByCustomerPhoneOrName(trimmed);
-            return matches.stream().map(this::toResDto).toList();
+            Page<Order> result = orderRepo.searchByCustomerPhoneOrName(trimmed, PaginationUtil.of(page, size));
+            return toPageResDto(result);
         }
+    }
+
+    private OrderPageResDto toPageResDto(Page<Order> result) {
+        return OrderPageResDto.builder()
+                .entries(result.getContent().stream().map(this::toResDto).toList())
+                .page(result.getNumber())
+                .totalPages(result.getTotalPages())
+                .totalElements(result.getTotalElements())
+                .build();
     }
 
     public OrderResDto markOrderPaid(UUID orderUuid, MarkOrderPaidReqDto request, UUID currentUserUuid) {

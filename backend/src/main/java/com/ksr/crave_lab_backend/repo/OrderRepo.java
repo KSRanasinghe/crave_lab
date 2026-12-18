@@ -3,6 +3,8 @@ package com.ksr.crave_lab_backend.repo;
 import com.ksr.crave_lab_backend.model.Order;
 import com.ksr.crave_lab_backend.model.enums.OrderStatus;
 import com.ksr.crave_lab_backend.model.enums.OrderType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,10 +21,13 @@ public interface OrderRepo extends JpaRepository<Order, Long> {
 
     // Used by Cashier's order search (see PRD 5.2) when the query isn't a plain
     // order number - matches against phone, first name or last name.
+    // Explicit ORDER BY so paging is stable - Page can skip or repeat rows across
+    // fetches without a deterministic sort.
     @Query("SELECT o FROM Order o WHERE o.customer.customerPhone.phone LIKE CONCAT('%', :query, '%') " +
             "OR LOWER(o.customer.firstName) LIKE LOWER(CONCAT('%', :query, '%')) " +
-            "OR LOWER(o.customer.lastName) LIKE LOWER(CONCAT('%', :query, '%'))")
-    List<Order> searchByCustomerPhoneOrName(@Param("query") String query);
+            "OR LOWER(o.customer.lastName) LIKE LOWER(CONCAT('%', :query, '%')) " +
+            "ORDER BY o.createdAt DESC")
+    Page<Order> searchByCustomerPhoneOrName(@Param("query") String query, Pageable pageable);
 
     // Kitchen's queue (see PRD 5.3): not-yet-handed-off orders, oldest first.
     List<Order> findByStatusInOrderByCreatedAtAsc(Collection<OrderStatus> statuses);
