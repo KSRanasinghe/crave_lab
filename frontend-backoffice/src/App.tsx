@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate } from "react-router"
 import { RouterProvider } from "react-router/dom"
 import Home from './pages/Home'
 import Login from './pages/Login'
+import Accounts from './pages/Accounts'
 import ComingSoon from './pages/ComingSoon'
 import ProtectedRoute from './components/ProtectedRoute'
 import GuestRoute from './components/GuestRoute'
@@ -32,7 +33,7 @@ const router = createBrowserRouter([
                             { path: "/revenue", element: <ComingSoon title="Revenue" /> },
                             { path: "/menu", element: <ComingSoon title="Menu" /> },
                             { path: "/promotions", element: <ComingSoon title="Promotions" /> },
-                            { path: "/staff", element: <ComingSoon title="Staff" /> },
+                            { path: "/accounts", element: <Accounts /> },
                             { path: "/activity-log", element: <ComingSoon title="Activity Log" /> },
                             { path: "/settings", element: <ComingSoon title="Settings" /> },
                         ],
