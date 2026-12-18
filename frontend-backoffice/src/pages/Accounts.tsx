@@ -68,30 +68,36 @@ export default function Accounts() {
         setIsCreating(true)
         try {
             await api.post("/api/backoffice/users", { username: newUsername, password: newPassword, role: newRole })
-            await loadUsers()
-            toast.success(`Account "${newUsername}" created.`)
-            setCreateOpen(false)
-            setNewUsername("")
-            setNewPassword("")
-            setNewRole("CASHIER")
         } catch (err) {
             setCreateError(errorMessage(err, "Something went wrong. Please try again."))
+            return
         } finally {
             setIsCreating(false)
         }
+
+        toast.success(`Account "${newUsername}" created.`)
+        setCreateOpen(false)
+        setNewUsername("")
+        setNewPassword("")
+        setNewRole("CASHIER")
+        // The account is already created at this point - a failure here is
+        // just a stale list, not a failed creation, so it gets its own toast.
+        loadUsers().catch(() => toast.error("Account created, but the list couldn't refresh. Reload the page to see it."))
     }
 
     async function handleToggleActive(user: BackofficeUser) {
         setPendingUuid(user.uuid)
         try {
             await api.patch(`/api/backoffice/users/${user.uuid}/${user.active ? "deactivate" : "reactivate"}`)
-            await loadUsers()
-            toast.success(`"${user.username}" ${user.active ? "deactivated" : "reactivated"}.`)
         } catch (err) {
             toast.error(errorMessage(err, "Something went wrong. Please try again."))
+            return
         } finally {
             setPendingUuid(null)
         }
+
+        toast.success(`"${user.username}" ${user.active ? "deactivated" : "reactivated"}.`)
+        loadUsers().catch(() => toast.error("Updated, but the list couldn't refresh. Reload the page to see it."))
     }
 
     async function handleGeneratePassword(user: BackofficeUser) {
@@ -108,8 +114,10 @@ export default function Accounts() {
 
     function copyGeneratedPassword() {
         if (!generatedPassword) return
-        navigator.clipboard.writeText(generatedPassword.newPassword)
-        toast.success("Password copied.")
+        navigator.clipboard
+            .writeText(generatedPassword.newPassword)
+            .then(() => toast.success("Password copied."))
+            .catch(() => toast.error("Couldn't copy the password - copy it manually instead."))
     }
 
     return (
