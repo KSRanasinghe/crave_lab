@@ -15,6 +15,7 @@ Thumbs.db
 .env
 .env.local
 *.env
+application-local.yml
 
 # --- Backend (Maven / Spring Boot) ---
 backend/target/
