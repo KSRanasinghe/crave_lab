@@ -4,6 +4,7 @@ import com.ksr.crave_lab_backend.dto.MarkOrderPaidReqDto;
 import com.ksr.crave_lab_backend.dto.OrderPageResDto;
 import com.ksr.crave_lab_backend.dto.OrderResDto;
 import com.ksr.crave_lab_backend.dto.WalkInOrderReqDto;
+import com.ksr.crave_lab_backend.model.enums.OrderStatus;
 import com.ksr.crave_lab_backend.model.enums.OrderType;
 import com.ksr.crave_lab_backend.service.OrderService;
 import jakarta.validation.Valid;
@@ -43,9 +44,10 @@ public class OrderController {
     @GetMapping
     @PreAuthorize("hasAnyRole('CASHIER', 'SUPER_ADMIN')")
     public OrderPageResDto listOrders(
+            @RequestParam(required = false) List<OrderStatus> status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return orderService.listOrders(page, size);
+        return orderService.listOrders(status, page, size);
     }
 
     @GetMapping("/search")

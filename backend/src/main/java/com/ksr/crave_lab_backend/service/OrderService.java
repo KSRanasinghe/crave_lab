@@ -98,8 +98,12 @@ public class OrderService {
         return toResDto(order);
     }
 
-    public OrderPageResDto listOrders(int page, int size) {
-        Page<Order> result = orderRepo.findAll(PaginationUtil.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
+    // statuses is optional - null/empty means "every order" (see PRD 5.1, 5.2).
+    public OrderPageResDto listOrders(List<OrderStatus> statuses, int page, int size) {
+        var pageable = PaginationUtil.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<Order> result = (statuses == null || statuses.isEmpty())
+                ? orderRepo.findAll(pageable)
+                : orderRepo.findByStatusIn(statuses, pageable);
         return toPageResDto(result);
     }
 

@@ -32,5 +32,9 @@ public interface OrderRepo extends JpaRepository<Order, Long> {
     // Kitchen's queue (see PRD 5.3): not-yet-handed-off orders, oldest first.
     List<Order> findByStatusInOrderByCreatedAtAsc(Collection<OrderStatus> statuses);
 
+    // Super Admin/Cashier's order list (see PRD 5.1, 5.2), optionally filtered
+    // to a set of statuses (e.g. "unfinished" vs "finished" orders).
+    Page<Order> findByStatusIn(Collection<OrderStatus> statuses, Pageable pageable);
+
     List<Order> findByStatusInAndOrderTypeOrderByCreatedAtAsc(Collection<OrderStatus> statuses, OrderType orderType);
 }
