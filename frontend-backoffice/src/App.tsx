@@ -8,6 +8,7 @@ import SettingsPage from './pages/Settings'
 import ActivityLog from './pages/ActivityLog'
 import Menu from './pages/Menu'
 import Promotions from './pages/Promotions'
+import Orders from './pages/Orders'
 import ComingSoon from './pages/ComingSoon'
 import ProtectedRoute from './components/ProtectedRoute'
 import GuestRoute from './components/GuestRoute'
@@ -30,7 +31,7 @@ const router = createBrowserRouter([
                 element: <Layout />,
                 children: [
                     { path: "/", element: <Home /> },
-                    { path: "/orders", element: <ComingSoon title="Orders" /> },
+                    { path: "/orders", element: <Orders /> },
                     {
                         element: <RoleRoute allow={["SUPER_ADMIN"]} />,
                         children: [
