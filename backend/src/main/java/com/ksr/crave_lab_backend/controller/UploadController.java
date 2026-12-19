@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-// File uploads for the back office. Only menu item images for now (see PRD 5.1).
+// File uploads for the back office: menu item and promotion images (see PRD 5.1).
 @RestController
 @RequestMapping("/api/backoffice/uploads")
 @RequiredArgsConstructor
@@ -21,6 +21,11 @@ public class UploadController {
 
     @PostMapping("/menu-item-image")
     public UploadResDto uploadMenuItemImage(@RequestParam("file") MultipartFile file) {
-        return imageUploadService.uploadImage(file);
+        return imageUploadService.uploadImage(file, "menu-items");
+    }
+
+    @PostMapping("/promotion-image")
+    public UploadResDto uploadPromotionImage(@RequestParam("file") MultipartFile file) {
+        return imageUploadService.uploadImage(file, "promotions");
     }
 }

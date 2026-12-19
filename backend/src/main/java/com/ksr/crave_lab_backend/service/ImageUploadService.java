@@ -25,7 +25,8 @@ public class ImageUploadService {
 
     private final Cloudinary cloudinary;
 
-    public UploadResDto uploadImage(MultipartFile file) {
+    // folder is a Cloudinary folder name under "crave-lab/", e.g. "menu-items" or "promotions".
+    public UploadResDto uploadImage(MultipartFile file, String folder) {
         if (file == null || file.isEmpty()) {
             throw new InvalidFileUploadException("No file was uploaded.");
         }
@@ -38,7 +39,7 @@ public class ImageUploadService {
 
         try {
             Map<?, ?> result = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
-                    "folder", "crave-lab/menu-items",
+                    "folder", "crave-lab/" + folder,
                     "resource_type", "image"));
             return new UploadResDto((String) result.get("secure_url"));
         } catch (IOException | RuntimeException e) {
