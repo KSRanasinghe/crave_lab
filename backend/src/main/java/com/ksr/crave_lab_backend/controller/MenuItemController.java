@@ -37,7 +37,9 @@ public class MenuItemController {
         return menuItemService.createMenuItem(request, currentUserUuid(authentication));
     }
 
+    // Kitchen also needs to see the list, to know what to mark out of stock.
     @GetMapping
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'KITCHEN')")
     public List<MenuItemResDto> listMenuItems(@RequestParam(required = false) UUID categoryUuid) {
         return menuItemService.listMenuItems(categoryUuid);
     }

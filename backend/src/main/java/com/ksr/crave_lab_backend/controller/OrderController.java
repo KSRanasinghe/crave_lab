@@ -42,12 +42,13 @@ public class OrderController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('CASHIER', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('CASHIER', 'SUPER_ADMIN', 'KITCHEN')")
     public OrderPageResDto listOrders(
             @RequestParam(required = false) List<OrderStatus> status,
+            @RequestParam(defaultValue = "false") boolean todayOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return orderService.listOrders(status, page, size);
+        return orderService.listOrders(status, todayOnly, page, size);
     }
 
     @GetMapping("/search")

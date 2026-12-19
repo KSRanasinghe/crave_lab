@@ -30,6 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -98,25 +100,36 @@ public class OrderService {
         return toResDto(order);
     }
 
-    // statuses is optional - null/empty means "every order" (see PRD 5.1, 5.2).
-    public OrderPageResDto listOrders(List<OrderStatus> statuses, int page, int size) {
+    // Lists orders. statuses and todayOnly are both optional filters.
+    public OrderPageResDto listOrders(List<OrderStatus> statuses, boolean todayOnly, int page, int size) {
         var pageable = PaginationUtil.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<Order> result = (statuses == null || statuses.isEmpty())
-                ? orderRepo.findAll(pageable)
-                : orderRepo.findByStatusIn(statuses, pageable);
+        boolean hasStatuses = statuses != null && !statuses.isEmpty();
+
+        Page<Order> result;
+        if (todayOnly && hasStatuses) {
+            result = orderRepo.findByStatusInAndCreatedAtGreaterThanEqual(statuses, startOfToday(), pageable);
+        } else if (todayOnly) {
+            result = orderRepo.findByCreatedAtGreaterThanEqual(startOfToday(), pageable);
+        } else if (hasStatuses) {
+            result = orderRepo.findByStatusIn(statuses, pageable);
+        } else {
+            result = orderRepo.findAll(pageable);
+        }
         return toPageResDto(result);
     }
 
-    // Kitchen's queue (see PRD 5.3): orders not yet handed off to Cashier,
-    // oldest first (the order they arrived in), optionally filtered to
-    // Delivery vs Pickup.
+    // Kitchen's queue: orders still awaiting prep, oldest first.
     public List<OrderResDto> listKitchenQueue(OrderType orderTypeFilter) {
         List<OrderStatus> activeStatuses = List.of(OrderStatus.PENDING, OrderStatus.PREPARING);
         List<Order> orders = orderTypeFilter == null
                 ? orderRepo.findByStatusInOrderByCreatedAtAsc(activeStatuses)
                 : orderRepo.findByStatusInAndOrderTypeOrderByCreatedAtAsc(activeStatuses, orderTypeFilter);
-
         return orders.stream().map(this::toResDto).toList();
+    }
+
+    // Midnight today, in the server's own timezone.
+    private Instant startOfToday() {
+        return LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant();
     }
 
     public OrderResDto getOrder(UUID uuid) {
@@ -191,9 +204,6 @@ public class OrderService {
         return transitionStatus(uuid, OrderType.PICKUP, OrderStatus.READY_FOR_PICKUP, OrderStatus.PICKED_UP, currentUserUuid);
     }
 
-    // Kitchen's two transitions (see PRD 5.3) - unlike Cashier's, these
-    // apply the same way regardless of Delivery vs Pickup, so no order
-    // type is required here.
     public OrderResDto startPreparing(UUID uuid, UUID currentUserUuid) {
         return transitionStatus(uuid, null, OrderStatus.PENDING, OrderStatus.PREPARING, currentUserUuid);
     }
@@ -225,9 +235,7 @@ public class OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
     }
 
-    // Cashier's walk-in flow only collects one name field into firstName
-    // (see CustomerService.findOrCreateWalkIn) - joining the parts that
-    // exist keeps this working whether or not lastName/title are set.
+    // Joins title/first/last name, skipping any that are blank.
     private String fullName(Customer customer) {
         return java.util.stream.Stream.of(customer.getTitle(), customer.getFirstName(), customer.getLastName())
                 .filter(part -> part != null && !part.isBlank())
