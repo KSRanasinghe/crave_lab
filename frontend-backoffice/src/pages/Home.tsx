@@ -1,10 +1,12 @@
 import { useAuth } from "@/context/auth-context"
+import KitchenDashboard from "./KitchenDashboard"
 
-// Dashboard landing page. Real per-role widgets (orders overview, revenue
-// snapshot, etc.) are added in later feature branches (#38-40) - this just
-// gives a welcoming home for now, inside the shared Layout shell.
+// Dashboard landing page. Kitchen has its own full dashboard (#40) - Cashier's
+// and Super Admin's real widgets (orders overview, revenue snapshot, etc.)
+// are added in later feature branches (#39, #58).
 export default function Home() {
     const { auth } = useAuth()
+    if (auth?.role === "KITCHEN") return <KitchenDashboard />
 
     return (
         <div>

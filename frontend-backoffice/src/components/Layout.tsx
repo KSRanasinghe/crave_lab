@@ -50,9 +50,43 @@ function NavItemLink({ to, label, icon: Icon }: NavItem) {
     )
 }
 
+// Kitchen has one all-in-one dashboard page, so it gets no sidebar - just a
+// slim header with the same theme/logout controls.
+function KitchenLayout({ onToggleTheme }: { onToggleTheme: () => void }) {
+    const { logout } = useAuth()
+
+    return (
+        <div className="flex min-h-svh flex-col">
+            <header className="flex items-center justify-between border-b px-4 py-3">
+                <div className="flex items-center gap-2 font-semibold">
+                    <UtensilsCrossed className="text-primary size-5 shrink-0" />
+                    <span>Crave Lab</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Button type="button" variant="ghost" size="icon" aria-label="Toggle theme" onClick={onToggleTheme}>
+                        <Sun className="size-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
+                        <Moon className="absolute size-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
+                    </Button>
+                    <Button variant="outline" size="sm" className="gap-2" onClick={logout}>
+                        <LogOut className="size-4" />
+                        Log out
+                    </Button>
+                </div>
+            </header>
+
+            <main className="min-w-0 flex-1 p-4 md:p-6">
+                <Outlet />
+            </main>
+        </div>
+    )
+}
+
 export default function Layout() {
     const { auth, logout } = useAuth()
     const { theme, setTheme } = useTheme()
+    const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark")
+
+    if (auth?.role === "KITCHEN") return <KitchenLayout onToggleTheme={toggleTheme} />
 
     const items = NAV_ITEMS.filter((item) => auth && item.roles.includes(auth.role))
 
