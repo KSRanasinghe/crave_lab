@@ -84,7 +84,7 @@ export default function KitchenDashboard() {
                     fine side by side on a tablet, too narrow right after the
                     3-column split kicks in (1024-1280px). */}
                 <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
-                    <Card className="from-primary/10 bg-gradient-to-br to-transparent">
+                    <Card className="from-primary/10 bg-linear-to-br to-transparent">
                         <CardContent className="flex flex-col items-center justify-center gap-1 py-6 text-center">
                             <Clock className="text-primary mb-1 size-5" />
                             <p className="text-primary text-4xl font-bold tracking-tight tabular-nums">

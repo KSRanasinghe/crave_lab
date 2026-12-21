@@ -9,6 +9,7 @@ import ActivityLog from './pages/ActivityLog'
 import Menu from './pages/Menu'
 import Promotions from './pages/Promotions'
 import Orders from './pages/Orders'
+import Stock from './pages/Stock'
 import ComingSoon from './pages/ComingSoon'
 import ProtectedRoute from './components/ProtectedRoute'
 import GuestRoute from './components/GuestRoute'
@@ -45,7 +46,7 @@ const router = createBrowserRouter([
                     },
                     {
                         element: <RoleRoute allow={["KITCHEN"]} />,
-                        children: [{ path: "/stock", element: <ComingSoon title="Stock" /> }],
+                        children: [{ path: "/stock", element: <Stock /> }],
                     },
                 ],
             },
