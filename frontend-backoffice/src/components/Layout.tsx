@@ -62,6 +62,7 @@ function KitchenLayout({ onToggleTheme }: { onToggleTheme: () => void }) {
                     <UtensilsCrossed className="text-primary size-5 shrink-0" />
                     <span>Crave Lab</span>
                 </div>
+
                 <div className="flex items-center gap-2">
                     <Button type="button" variant="ghost" size="icon" aria-label="Toggle theme" onClick={onToggleTheme}>
                         <Sun className="size-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
@@ -73,6 +74,29 @@ function KitchenLayout({ onToggleTheme }: { onToggleTheme: () => void }) {
                     </Button>
                 </div>
             </header>
+
+            {/* A second row, styled like tabs - Kitchen only has two pages,
+                so a full sidebar would be overkill, but it still needs a way
+                to switch between them. */}
+            <nav className="flex gap-1 border-b px-4">
+                <NavLink
+                    to="/"
+                    end
+                    className={({ isActive }) =>
+                        `border-b-2 px-3 py-2 text-sm font-medium ${isActive ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`
+                    }
+                >
+                    Dashboard
+                </NavLink>
+                <NavLink
+                    to="/stock"
+                    className={({ isActive }) =>
+                        `border-b-2 px-3 py-2 text-sm font-medium ${isActive ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`
+                    }
+                >
+                    Stock
+                </NavLink>
+            </nav>
 
             <main className="min-w-0 flex-1 p-4 md:p-6">
                 <Outlet />
