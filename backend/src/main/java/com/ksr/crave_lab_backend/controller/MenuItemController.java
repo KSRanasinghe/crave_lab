@@ -1,5 +1,6 @@
 package com.ksr.crave_lab_backend.controller;
 
+import com.ksr.crave_lab_backend.dto.DeactivateMenuItemResDto;
 import com.ksr.crave_lab_backend.dto.MenuItemReqDto;
 import com.ksr.crave_lab_backend.dto.MenuItemResDto;
 import com.ksr.crave_lab_backend.service.MenuItemService;
@@ -22,7 +23,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-// Only a Super Admin can manage menu items (see PRD 5.1).
+// Only a Super Admin can manage menu items (see PRD 5.1). There's no more
+// in-stock/out-of-stock - active/inactive, admin-controlled, is the only
+// availability switch now (see PRD 7).
 @RestController
 @RequestMapping("/api/backoffice/menu-items")
 @RequiredArgsConstructor
@@ -37,9 +40,8 @@ public class MenuItemController {
         return menuItemService.createMenuItem(request, currentUserUuid(authentication));
     }
 
-    // Kitchen also needs to see the list, to know what to mark out of stock.
     @GetMapping
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'KITCHEN')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'CASHIER')")
     public List<MenuItemResDto> listMenuItems(@RequestParam(required = false) UUID categoryUuid) {
         return menuItemService.listMenuItems(categoryUuid);
     }
@@ -50,27 +52,13 @@ public class MenuItemController {
     }
 
     @PatchMapping("/{uuid}/deactivate")
-    public MenuItemResDto deactivateMenuItem(@PathVariable UUID uuid, Authentication authentication) {
+    public DeactivateMenuItemResDto deactivateMenuItem(@PathVariable UUID uuid, Authentication authentication) {
         return menuItemService.deactivateMenuItem(uuid, currentUserUuid(authentication));
     }
 
     @PatchMapping("/{uuid}/reactivate")
     public MenuItemResDto reactivateMenuItem(@PathVariable UUID uuid, Authentication authentication) {
         return menuItemService.reactivateMenuItem(uuid, currentUserUuid(authentication));
-    }
-
-    // Kitchen's job (see PRD 5.3), not Super Admin's - overrides the
-    // class-level role for just these two endpoints.
-    @PatchMapping("/{uuid}/out-of-stock")
-    @PreAuthorize("hasRole('KITCHEN')")
-    public MenuItemResDto setOutOfStock(@PathVariable UUID uuid, Authentication authentication) {
-        return menuItemService.setOutOfStock(uuid, currentUserUuid(authentication));
-    }
-
-    @PatchMapping("/{uuid}/back-in-stock")
-    @PreAuthorize("hasRole('KITCHEN')")
-    public MenuItemResDto setBackInStock(@PathVariable UUID uuid, Authentication authentication) {
-        return menuItemService.setBackInStock(uuid, currentUserUuid(authentication));
     }
 
     // The JWT's subject (set in JwtAuthenticationFilter) is the logged-in user's public uuid.

@@ -9,8 +9,9 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
-// One line in a customer's cart. "note" is the free-text customization
-// box, e.g. "no onions" (see PRD 7 - item customization).
+// One line in a customer's cart - either a menu item variant or a combo
+// offer, never both (see PRD 4.3). There's no customization note: orders
+// are made up of fixed menu item portions and combo offers only.
 @Getter
 @Setter
 @Entity
@@ -21,12 +22,15 @@ public class CartItem extends BaseEntity {
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "menu_item_id", nullable = false)
-    private MenuItem menuItem;
+    // Exactly one of menuItemVariant / comboOffer is set per row.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "menu_item_variant_id")
+    private MenuItemVariant menuItemVariant;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "combo_offer_id")
+    private ComboOffer comboOffer;
 
     @Column(nullable = false)
     private int quantity;
-
-    private String note;
 }

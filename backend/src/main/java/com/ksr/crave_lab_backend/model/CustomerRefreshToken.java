@@ -11,22 +11,17 @@ import lombok.Setter;
 
 import java.time.Instant;
 
-// A JWT refresh token (see PRD 3.3). Shared by both login types -
-// exactly one of customer / backofficeUser is set, the other stays null.
-// On each use the old row is marked "revoked" and a new row is created ("rotation").
+// A JWT refresh token for a customer login (see PRD 3.3). On each use the
+// old row is marked "revoked" and a new row is created ("rotation").
 @Getter
 @Setter
 @Entity
-@Table(name = "refresh_tokens")
-public class RefreshToken extends BaseEntity {
+@Table(name = "customer_refresh_tokens")
+public class CustomerRefreshToken extends BaseEntity {
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "customer_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "backoffice_user_id")
-    private BackofficeUser backofficeUser;
 
     @Column(nullable = false, unique = true)
     private String token;

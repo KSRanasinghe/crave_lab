@@ -1,6 +1,8 @@
 package com.ksr.crave_lab_backend.service;
 
+import com.ksr.crave_lab_backend.dto.ComboOfferOrderReqDto;
 import com.ksr.crave_lab_backend.dto.MarkOrderPaidReqDto;
+import com.ksr.crave_lab_backend.dto.OrderComboOfferResDto;
 import com.ksr.crave_lab_backend.dto.OrderItemReqDto;
 import com.ksr.crave_lab_backend.dto.OrderItemResDto;
 import com.ksr.crave_lab_backend.dto.OrderPageResDto;
@@ -8,16 +10,22 @@ import com.ksr.crave_lab_backend.dto.OrderResDto;
 import com.ksr.crave_lab_backend.dto.WalkInOrderReqDto;
 import com.ksr.crave_lab_backend.exception.InvalidOrderOperationException;
 import com.ksr.crave_lab_backend.exception.ResourceNotFoundException;
+import com.ksr.crave_lab_backend.model.ComboOffer;
+import com.ksr.crave_lab_backend.model.ComboOfferItem;
 import com.ksr.crave_lab_backend.model.Customer;
-import com.ksr.crave_lab_backend.model.MenuItem;
+import com.ksr.crave_lab_backend.model.MenuItemVariant;
 import com.ksr.crave_lab_backend.model.Order;
+import com.ksr.crave_lab_backend.model.OrderComboOffer;
 import com.ksr.crave_lab_backend.model.OrderItem;
 import com.ksr.crave_lab_backend.model.Payment;
 import com.ksr.crave_lab_backend.model.enums.OrderStatus;
 import com.ksr.crave_lab_backend.model.enums.OrderType;
 import com.ksr.crave_lab_backend.model.enums.PaymentMethod;
 import com.ksr.crave_lab_backend.model.enums.PaymentStatus;
-import com.ksr.crave_lab_backend.repo.MenuItemRepo;
+import com.ksr.crave_lab_backend.repo.ComboOfferItemRepo;
+import com.ksr.crave_lab_backend.repo.ComboOfferRepo;
+import com.ksr.crave_lab_backend.repo.MenuItemVariantRepo;
+import com.ksr.crave_lab_backend.repo.OrderComboOfferRepo;
 import com.ksr.crave_lab_backend.repo.OrderItemRepo;
 import com.ksr.crave_lab_backend.repo.OrderRepo;
 import com.ksr.crave_lab_backend.repo.PaymentRepo;
@@ -43,19 +51,30 @@ public class OrderService {
 
     private final OrderRepo orderRepo;
     private final OrderItemRepo orderItemRepo;
+    private final OrderComboOfferRepo orderComboOfferRepo;
     private final PaymentRepo paymentRepo;
-    private final MenuItemRepo menuItemRepo;
+    private final MenuItemVariantRepo menuItemVariantRepo;
+    private final ComboOfferRepo comboOfferRepo;
+    private final ComboOfferItemRepo comboOfferItemRepo;
     private final CustomerService customerService;
     private final ActivityLogService activityLogService;
 
     // A walk-in order is always Pickup - a customer standing at the counter
-    // was never going to be delivered to (see PRD 5.5).
+    // was never going to be delivered to (see PRD 5.5). Cashier can add
+    // both individual menu item portions and combo offers, same as an
+    // online customer's cart (see PRD 5.2).
     //
-    // @Transactional: if any item turns out to be invalid partway through,
-    // the whole order (and any items/payment already saved for it) must be
-    // rolled back - otherwise an empty, orphaned order would be left behind.
+    // @Transactional: if any line turns out to be invalid partway through,
+    // the whole order (and anything already saved for it) must be rolled
+    // back - otherwise an empty, orphaned order would be left behind.
     @Transactional
     public OrderResDto createWalkInOrder(WalkInOrderReqDto request, UUID currentUserUuid) {
+        List<OrderItemReqDto> itemRequests = request.getItems() == null ? List.of() : request.getItems();
+        List<ComboOfferOrderReqDto> comboRequests = request.getComboOffers() == null ? List.of() : request.getComboOffers();
+        if (itemRequests.isEmpty() && comboRequests.isEmpty()) {
+            throw new InvalidOrderOperationException("Order must contain at least one item or combo offer");
+        }
+
         Customer customer = customerService.findOrCreateWalkIn(
                 request.getCustomerTitle(), request.getCustomerName(), request.getCustomerPhone());
 
@@ -68,22 +87,11 @@ public class OrderService {
         orderRepo.save(order);
 
         BigDecimal total = BigDecimal.ZERO;
-        for (OrderItemReqDto itemReq : request.getItems()) {
-            MenuItem menuItem = menuItemRepo.findByUuid(itemReq.getMenuItemUuid())
-                    .orElseThrow(() -> new ResourceNotFoundException("Menu item not found"));
-            if (!menuItem.isActive() || !menuItem.isInStock()) {
-                throw new InvalidOrderOperationException("\"" + menuItem.getName() + "\" is not available right now");
-            }
-
-            OrderItem item = new OrderItem();
-            item.setOrder(order);
-            item.setMenuItem(menuItem);
-            item.setQuantity(itemReq.getQuantity());
-            item.setUnitPrice(menuItem.getPrice());
-            item.setNote(itemReq.getNote());
-            orderItemRepo.save(item);
-
-            total = total.add(menuItem.getPrice().multiply(BigDecimal.valueOf(itemReq.getQuantity())));
+        for (OrderItemReqDto itemReq : itemRequests) {
+            total = total.add(addStandaloneItem(order, itemReq));
+        }
+        for (ComboOfferOrderReqDto comboReq : comboRequests) {
+            total = total.add(addComboOffer(order, comboReq));
         }
 
         order.setTotalAmount(total);
@@ -98,6 +106,56 @@ public class OrderService {
         activityLogService.log(currentUserUuid, "Placed walk-in order #" + order.getId() + " for " + fullName(customer));
 
         return toResDto(order);
+    }
+
+    // Adds one menu item variant line, returning what it adds to the total.
+    private BigDecimal addStandaloneItem(Order order, OrderItemReqDto itemReq) {
+        MenuItemVariant variant = menuItemVariantRepo.findByUuid(itemReq.getMenuItemVariantUuid())
+                .orElseThrow(() -> new ResourceNotFoundException("Menu item not found"));
+        if (!variant.getItem().isActive()) {
+            throw new InvalidOrderOperationException("\"" + variant.getItem().getName() + "\" is not available right now");
+        }
+
+        OrderItem item = new OrderItem();
+        item.setOrder(order);
+        item.setMenuItemVariant(variant);
+        item.setQuantity(itemReq.getQuantity());
+        item.setUnitPrice(variant.getPrice());
+        orderItemRepo.save(item);
+
+        return variant.getPrice().multiply(BigDecimal.valueOf(itemReq.getQuantity()));
+    }
+
+    // Records the combo offer sold (at its current price) and "explodes"
+    // it into normal OrderItem rows for each of its items, so Kitchen sees
+    // ordinary dishes to prepare - no combo-specific logic there (see PRD
+    // 5.1, 5.3, 7). Those exploded rows have unitPrice zero: the combo's
+    // price already covers them, recorded once on OrderComboOffer.
+    private BigDecimal addComboOffer(Order order, ComboOfferOrderReqDto comboReq) {
+        ComboOffer comboOffer = comboOfferRepo.findByUuid(comboReq.getComboOfferUuid())
+                .orElseThrow(() -> new ResourceNotFoundException("Combo offer not found"));
+        if (!comboOffer.isActive()) {
+            throw new InvalidOrderOperationException("\"" + comboOffer.getName() + "\" is not available right now");
+        }
+
+        OrderComboOffer orderComboOffer = new OrderComboOffer();
+        orderComboOffer.setOrder(order);
+        orderComboOffer.setComboOffer(comboOffer);
+        orderComboOffer.setQuantity(comboReq.getQuantity());
+        orderComboOffer.setUnitPrice(comboOffer.getPrice());
+        orderComboOfferRepo.save(orderComboOffer);
+
+        for (ComboOfferItem comboItem : comboOfferItemRepo.findByComboOfferId(comboOffer.getId())) {
+            OrderItem item = new OrderItem();
+            item.setOrder(order);
+            item.setMenuItemVariant(comboItem.getMenuItemVariant());
+            item.setComboOffer(comboOffer);
+            item.setQuantity(comboItem.getQuantity() * comboReq.getQuantity());
+            item.setUnitPrice(BigDecimal.ZERO);
+            orderItemRepo.save(item);
+        }
+
+        return comboOffer.getPrice().multiply(BigDecimal.valueOf(comboReq.getQuantity()));
     }
 
     // Lists orders. statuses and todayOnly are both optional filters.
@@ -245,6 +303,7 @@ public class OrderService {
 
     private OrderResDto toResDto(Order order) {
         List<OrderItem> items = orderItemRepo.findByOrderId(order.getId());
+        List<OrderComboOffer> comboOffers = orderComboOfferRepo.findByOrderId(order.getId());
         Payment payment = paymentRepo.findByOrderId(order.getId()).orElse(null);
 
         return OrderResDto.builder()
@@ -259,6 +318,7 @@ public class OrderService {
                 .paymentStatus(payment != null ? payment.getStatus() : null)
                 .paymentMethod(payment != null ? payment.getPaymentMethod() : null)
                 .items(toItemResDtos(items))
+                .comboOffers(toComboOfferResDtos(comboOffers))
                 .createdAt(order.getCreatedAt())
                 .build();
     }
@@ -267,10 +327,22 @@ public class OrderService {
         List<OrderItemResDto> result = new ArrayList<>();
         for (OrderItem item : items) {
             result.add(OrderItemResDto.builder()
-                    .menuItemName(item.getMenuItem().getName())
+                    .menuItemName(item.getMenuItemVariant().getItem().getName())
+                    .portionType(item.getMenuItemVariant().getPortionType())
                     .quantity(item.getQuantity())
                     .unitPrice(item.getUnitPrice())
-                    .note(item.getNote())
+                    .build());
+        }
+        return result;
+    }
+
+    private List<OrderComboOfferResDto> toComboOfferResDtos(List<OrderComboOffer> comboOffers) {
+        List<OrderComboOfferResDto> result = new ArrayList<>();
+        for (OrderComboOffer comboOffer : comboOffers) {
+            result.add(OrderComboOfferResDto.builder()
+                    .comboOfferName(comboOffer.getComboOffer().getName())
+                    .quantity(comboOffer.getQuantity())
+                    .unitPrice(comboOffer.getUnitPrice())
                     .build());
         }
         return result;

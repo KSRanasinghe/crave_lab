@@ -12,10 +12,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.math.BigDecimal;
-
-// A single dish/drink customers can order.
-// "inStock" lets Kitchen mark something temporarily unavailable (see PRD 5.3).
+// A single dish/drink customers can order. Holds only what's shared
+// across its portions - the actual prices live on MenuItemVariant,
+// since the same dish can be sold as more than one size (see PRD 5.1).
 @Getter
 @Setter
 @Builder
@@ -34,14 +33,7 @@ public class MenuItem extends BaseEntity {
 
     private String description;
 
-    @Column(nullable = false)
-    private BigDecimal price;
-
     private String imageUrl;
-
-    @Builder.Default
-    @Column(nullable = false)
-    private boolean inStock = true;
 
     @Builder.Default
     @Column(nullable = false)

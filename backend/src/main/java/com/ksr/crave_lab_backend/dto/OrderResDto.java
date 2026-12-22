@@ -31,5 +31,6 @@ public class OrderResDto {
     private final PaymentStatus paymentStatus;
     private final PaymentMethod paymentMethod;
     private final List<OrderItemResDto> items;
+    private final List<OrderComboOfferResDto> comboOffers;
     private final Instant createdAt;
 }

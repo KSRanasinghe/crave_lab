@@ -48,6 +48,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto(ex.getMessage()));
     }
 
+    @ExceptionHandler(InvalidCatalogOperationException.class)
+    public ResponseEntity<ErrorResDto> handleInvalidCatalogOperation(InvalidCatalogOperationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto(ex.getMessage()));
+    }
+
     @ExceptionHandler(InvalidFileUploadException.class)
     public ResponseEntity<ErrorResDto> handleInvalidFileUpload(InvalidFileUploadException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto(ex.getMessage()));
