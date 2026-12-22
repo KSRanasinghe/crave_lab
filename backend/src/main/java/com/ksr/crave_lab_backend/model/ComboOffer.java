@@ -9,30 +9,27 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.time.LocalDate;
+import java.math.BigDecimal;
 
-// A daily/time-limited promotion shown on the customer site (see PRD 4.1).
+// A named bundle of specific menu item portions sold together at one
+// fixed price Admin sets directly - not calculated from the items'
+// own prices (see PRD 5.1, 7).
 @Getter
 @Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
-@Table(name = "promotions")
-public class Promotion extends BaseEntity {
+@Table(name = "combo_offers")
+public class ComboOffer extends BaseEntity {
 
     @Column(nullable = false)
-    private String title;
-
-    private String description;
+    private String name;
 
     private String imageUrl;
 
     @Column(nullable = false)
-    private LocalDate startDate;
-
-    @Column(nullable = false)
-    private LocalDate endDate;
+    private BigDecimal price;
 
     @Builder.Default
     @Column(nullable = false)

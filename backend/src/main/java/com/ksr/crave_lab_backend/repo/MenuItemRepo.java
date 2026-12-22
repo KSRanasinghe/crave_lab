@@ -11,8 +11,6 @@ public interface MenuItemRepo extends JpaRepository<MenuItem, Long> {
 
     List<MenuItem> findByCategoryId(Long categoryId);
 
-    List<MenuItem> findByActiveTrue();
-
     // Used when a request comes in with a menu item's public uuid.
     Optional<MenuItem> findByUuid(UUID uuid);
 }
