@@ -12,6 +12,17 @@ export type CategoryRequest = {
     displayOrder: number
 }
 
+// Mirrors backend/.../model/enums/PortionType.java
+export type PortionType = "NORMAL" | "LARGE"
+
+// Mirrors backend/.../dto/MenuItemVariantResDto.java
+export type MenuItemVariant = {
+    uuid: string
+    portionType: PortionType
+    price: number
+    isDefault: boolean
+}
+
 // Mirrors backend/.../dto/MenuItemResDto.java
 export type MenuItem = {
     uuid: string
@@ -19,17 +30,26 @@ export type MenuItem = {
     categoryName: string
     name: string
     description: string | null
-    price: number
     imageUrl: string | null
-    inStock: boolean
     active: boolean
+    variants: MenuItemVariant[]
 }
 
-// Mirrors backend/.../dto/MenuItemReqDto.java
+// Mirrors backend/.../dto/MenuItemReqDto.java - price is used when
+// hasMultiplePortions is false, normalPrice/largePrice when it's true.
 export type MenuItemRequest = {
     categoryUuid: string
     name: string
     description: string | null
-    price: number
     imageUrl: string | null
+    hasMultiplePortions: boolean
+    price?: number
+    normalPrice?: number
+    largePrice?: number
+}
+
+// Mirrors backend/.../dto/DeactivateMenuItemResDto.java
+export type DeactivateMenuItemResult = {
+    item: MenuItem
+    deactivatedComboOfferCount: number
 }
