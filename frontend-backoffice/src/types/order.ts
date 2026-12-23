@@ -1,3 +1,5 @@
+import type { PortionType } from "@/types/menu"
+
 // Mirrors backend/.../model/enums/OrderStatus.java
 export type OrderStatus =
     | "PENDING"
@@ -20,9 +22,16 @@ export type PaymentMethod = "CASH" | "CARD" | "ONLINE"
 // Mirrors backend/.../dto/OrderItemResDto.java
 export type OrderItem = {
     menuItemName: string
+    portionType: PortionType
     quantity: number
     unitPrice: number
-    note: string | null
+}
+
+// Mirrors backend/.../dto/OrderComboOfferResDto.java
+export type OrderComboOffer = {
+    comboOfferName: string
+    quantity: number
+    unitPrice: number
 }
 
 // Mirrors backend/.../dto/OrderResDto.java
@@ -38,6 +47,7 @@ export type Order = {
     paymentStatus: PaymentStatus
     paymentMethod: PaymentMethod | null
     items: OrderItem[]
+    comboOffers: OrderComboOffer[]
     createdAt: string
 }
 

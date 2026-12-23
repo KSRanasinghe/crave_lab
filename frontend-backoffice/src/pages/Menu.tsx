@@ -1,25 +1,34 @@
 import { useEffect, useState, type ChangeEvent, type SubmitEvent } from "react"
 import { isAxiosError } from "axios"
 import toast from "react-hot-toast"
-import { Eye, EyeOff, Loader2, Pencil, Plus } from "lucide-react"
+import { Eye, EyeOff, Image as ImageIcon, Loader2, Pencil, Plus } from "lucide-react"
 import { api } from "@/lib/api"
-import type { Category, CategoryRequest, MenuItem, MenuItemRequest } from "@/types/menu"
+import type { Category, CategoryRequest, DeactivateMenuItemResult, MenuItem, MenuItemRequest } from "@/types/menu"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
+// A single price if the item only comes in one size, or "Normal / Large" if
+// it has both portions (see MenuItemVariantResDto).
+function priceLabel(item: MenuItem): string {
+    if (item.variants.length === 1) return item.variants[0].price.toFixed(2)
+    const normal = item.variants.find((v) => v.portionType === "NORMAL")
+    const large = item.variants.find((v) => v.portionType === "LARGE")
+    return `N: ${normal?.price.toFixed(2) ?? "-"} / L: ${large?.price.toFixed(2) ?? "-"}`
+}
+
 function errorMessage(err: unknown, fallback: string) {
     return (isAxiosError(err) ? err.response?.data?.message : null) ?? fallback
 }
 
-// Super Admin screen for the menu: categories and the items under them
-// (see PRD 5.1). Marking an item out of stock is Kitchen's job, not shown here.
+// Super Admin screen for the menu: categories and the items under them (see PRD 5.1).
 export default function Menu() {
     const [categories, setCategories] = useState<Category[] | null>(null)
 
@@ -167,18 +176,19 @@ function CategoriesTab({ categories, onReload }: { categories: Category[] | null
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex justify-end gap-2">
-                                            <Button variant="outline" size="sm" onClick={() => openEdit(category)}>
+                                            <Button variant="outline" size="sm" aria-label="Edit" onClick={() => openEdit(category)}>
                                                 <Pencil className="size-4" />
-                                                Edit
+                                                <span className="hidden lg:inline">Edit</span>
                                             </Button>
                                             <Button
                                                 variant="outline"
                                                 size="sm"
+                                                aria-label={category.active ? "Deactivate" : "Reactivate"}
                                                 disabled={isPending}
                                                 onClick={() => handleToggleActive(category)}
                                             >
                                                 {category.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                                                {category.active ? "Deactivate" : "Reactivate"}
+                                                <span className="hidden lg:inline">{category.active ? "Deactivate" : "Reactivate"}</span>
                                             </Button>
                                         </div>
                                     </TableCell>
@@ -239,15 +249,28 @@ type MenuItemForm = {
     categoryUuid: string
     name: string
     description: string
-    price: string
     imageUrl: string
+    hasMultiplePortions: boolean
+    price: string
+    normalPrice: string
+    largePrice: string
 }
 
-const EMPTY_FORM: MenuItemForm = { categoryUuid: "", name: "", description: "", price: "", imageUrl: "" }
+const EMPTY_FORM: MenuItemForm = {
+    categoryUuid: "",
+    name: "",
+    description: "",
+    imageUrl: "",
+    hasMultiplePortions: false,
+    price: "",
+    normalPrice: "",
+    largePrice: "",
+}
 
 function MenuItemsTab({ categories }: { categories: Category[] | null }) {
     const [items, setItems] = useState<MenuItem[] | null>(null)
     const [categoryFilter, setCategoryFilter] = useState("all")
+    const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
 
     function loadItems(filter: string) {
         const params = filter === "all" ? {} : { categoryUuid: filter }
@@ -261,6 +284,9 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
     const [dialogOpen, setDialogOpen] = useState(false)
     const [editingUuid, setEditingUuid] = useState<string | null>(null)
     const [form, setForm] = useState<MenuItemForm>(EMPTY_FORM)
+    // Once an item already has two portions, it can't shrink back to one
+    // (MenuItemService.updateVariants rejects that) - so lock the switch on.
+    const [lockPortions, setLockPortions] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
     const [isUploadingImage, setIsUploadingImage] = useState(false)
     const [formError, setFormError] = useState<string | null>(null)
@@ -287,19 +313,27 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
     function openCreate() {
         setEditingUuid(null)
         setForm({ ...EMPTY_FORM, categoryUuid: categories?.[0]?.uuid ?? "" })
+        setLockPortions(false)
         setFormError(null)
         setDialogOpen(true)
     }
 
     function openEdit(item: MenuItem) {
+        const hasMultiplePortions = item.variants.length > 1
+        const normal = item.variants.find((v) => v.portionType === "NORMAL")
+        const large = item.variants.find((v) => v.portionType === "LARGE")
         setEditingUuid(item.uuid)
         setForm({
             categoryUuid: item.categoryUuid,
             name: item.name,
             description: item.description ?? "",
-            price: String(item.price),
             imageUrl: item.imageUrl ?? "",
+            hasMultiplePortions,
+            price: hasMultiplePortions ? "" : String(normal?.price ?? ""),
+            normalPrice: hasMultiplePortions ? String(normal?.price ?? "") : "",
+            largePrice: hasMultiplePortions ? String(large?.price ?? "") : "",
         })
+        setLockPortions(hasMultiplePortions)
         setFormError(null)
         setDialogOpen(true)
     }
@@ -307,13 +341,22 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
     async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
         e.preventDefault()
         setFormError(null)
+        // Backend allows a menu item without a photo, but the app requires
+        // one - customers browsing the menu need to see what they're ordering.
+        if (!form.imageUrl) {
+            setFormError("Please upload a photo.")
+            return
+        }
         setIsSaving(true)
         const payload: MenuItemRequest = {
             categoryUuid: form.categoryUuid,
             name: form.name,
             description: form.description || null,
-            price: Number(form.price),
             imageUrl: form.imageUrl || null,
+            hasMultiplePortions: form.hasMultiplePortions,
+            ...(form.hasMultiplePortions
+                ? { normalPrice: Number(form.normalPrice), largePrice: Number(form.largePrice) }
+                : { price: Number(form.price) }),
         }
         try {
             if (editingUuid) {
@@ -336,7 +379,18 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
     async function handleToggleActive(item: MenuItem) {
         setPendingUuid(item.uuid)
         try {
-            await api.patch(`/api/backoffice/menu-items/${item.uuid}/${item.active ? "deactivate" : "reactivate"}`)
+            if (item.active) {
+                const res = await api.patch<DeactivateMenuItemResult>(`/api/backoffice/menu-items/${item.uuid}/deactivate`)
+                const count = res.data.deactivatedComboOfferCount
+                toast.success(
+                    count > 0
+                        ? `"${item.name}" deactivated. ${count} combo offer${count === 1 ? "" : "s"} using it ${count === 1 ? "was" : "were"} deactivated too.`
+                        : `"${item.name}" deactivated.`,
+                )
+            } else {
+                await api.patch(`/api/backoffice/menu-items/${item.uuid}/reactivate`)
+                toast.success(`"${item.name}" reactivated.`)
+            }
         } catch (err) {
             toast.error(errorMessage(err, "Something went wrong. Please try again."))
             return
@@ -344,7 +398,6 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
             setPendingUuid(null)
         }
 
-        toast.success(`"${item.name}" ${item.active ? "deactivated" : "reactivated"}.`)
         loadItems(categoryFilter).catch(() => toast.error("Updated, but the list couldn't refresh. Reload the page to see it."))
     }
 
@@ -378,7 +431,6 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                             <TableHead>Name</TableHead>
                             <TableHead>Category</TableHead>
                             <TableHead>Price</TableHead>
-                            <TableHead>Stock</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
@@ -387,7 +439,7 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                         {items === null &&
                             Array.from({ length: 3 }).map((_, i) => (
                                 <TableRow key={i}>
-                                    <TableCell colSpan={6}>
+                                    <TableCell colSpan={5}>
                                         <Skeleton className="h-5 w-full" />
                                     </TableCell>
                                 </TableRow>
@@ -395,7 +447,7 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
 
                         {items?.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={6} className="text-muted-foreground text-center">
+                                <TableCell colSpan={5} className="text-muted-foreground text-center">
                                     No menu items yet.
                                 </TableCell>
                             </TableRow>
@@ -407,12 +459,7 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                                 <TableRow key={item.uuid}>
                                     <TableCell className="font-medium">{item.name}</TableCell>
                                     <TableCell>{item.categoryName}</TableCell>
-                                    <TableCell>{item.price.toFixed(2)}</TableCell>
-                                    <TableCell>
-                                        <Badge variant={item.inStock ? "default" : "outline"}>
-                                            {item.inStock ? "In stock" : "Out of stock"}
-                                        </Badge>
-                                    </TableCell>
+                                    <TableCell>{priceLabel(item)}</TableCell>
                                     <TableCell>
                                         <Badge variant={item.active ? "default" : "outline"}>
                                             {item.active ? "Active" : "Inactive"}
@@ -420,18 +467,25 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex justify-end gap-2">
-                                            <Button variant="outline" size="sm" onClick={() => openEdit(item)}>
+                                            {item.imageUrl && (
+                                                <Button variant="outline" size="sm" aria-label="Photo" onClick={() => setPreviewImageUrl(item.imageUrl)}>
+                                                    <ImageIcon className="size-4" />
+                                                    <span className="hidden lg:inline">Photo</span>
+                                                </Button>
+                                            )}
+                                            <Button variant="outline" size="sm" aria-label="Edit" onClick={() => openEdit(item)}>
                                                 <Pencil className="size-4" />
-                                                Edit
+                                                <span className="hidden lg:inline">Edit</span>
                                             </Button>
                                             <Button
                                                 variant="outline"
                                                 size="sm"
+                                                aria-label={item.active ? "Deactivate" : "Reactivate"}
                                                 disabled={isPending}
                                                 onClick={() => handleToggleActive(item)}
                                             >
                                                 {item.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                                                {item.active ? "Deactivate" : "Reactivate"}
+                                                <span className="hidden lg:inline">{item.active ? "Deactivate" : "Reactivate"}</span>
                                             </Button>
                                         </div>
                                     </TableCell>
@@ -490,19 +544,65 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                                 disabled={isSaving}
                             />
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="item-price">Price</Label>
-                            <Input
-                                id="item-price"
-                                type="number"
-                                min={0}
-                                step="0.01"
-                                value={form.price}
-                                onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-                                disabled={isSaving}
-                                required
+                        <div className="flex items-center justify-between gap-2 rounded-md border p-3">
+                            <div>
+                                <Label htmlFor="item-multiple-portions">Two portion sizes</Label>
+                                <p className="text-muted-foreground text-sm">Sell this item in Normal and Large sizes, each with its own price.</p>
+                                {lockPortions && (
+                                    <p className="text-muted-foreground text-sm">Already has two sizes - can't go back to one.</p>
+                                )}
+                            </div>
+                            <Switch
+                                id="item-multiple-portions"
+                                checked={form.hasMultiplePortions}
+                                onCheckedChange={(checked) => setForm((f) => ({ ...f, hasMultiplePortions: checked }))}
+                                disabled={isSaving || lockPortions}
                             />
                         </div>
+                        {form.hasMultiplePortions ? (
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="item-price-normal">Normal price</Label>
+                                    <Input
+                                        id="item-price-normal"
+                                        type="number"
+                                        min={0}
+                                        step="0.01"
+                                        value={form.normalPrice}
+                                        onChange={(e) => setForm((f) => ({ ...f, normalPrice: e.target.value }))}
+                                        disabled={isSaving}
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="item-price-large">Large price</Label>
+                                    <Input
+                                        id="item-price-large"
+                                        type="number"
+                                        min={0}
+                                        step="0.01"
+                                        value={form.largePrice}
+                                        onChange={(e) => setForm((f) => ({ ...f, largePrice: e.target.value }))}
+                                        disabled={isSaving}
+                                        required
+                                    />
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="space-y-2">
+                                <Label htmlFor="item-price">Price</Label>
+                                <Input
+                                    id="item-price"
+                                    type="number"
+                                    min={0}
+                                    step="0.01"
+                                    value={form.price}
+                                    onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+                                    disabled={isSaving}
+                                    required
+                                />
+                            </div>
+                        )}
                         <div className="space-y-2">
                             <Label htmlFor="item-image">Photo</Label>
                             {form.imageUrl && (
@@ -534,6 +634,15 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={previewImageUrl !== null} onOpenChange={(open) => !open && setPreviewImageUrl(null)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Photo</DialogTitle>
+                    </DialogHeader>
+                    {previewImageUrl && <img src={previewImageUrl} alt="" className="w-full rounded-md border object-contain" />}
                 </DialogContent>
             </Dialog>
         </div>

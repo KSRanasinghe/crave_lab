@@ -168,7 +168,6 @@ function NextOrderCard({ order, busy, onAdvance }: NextOrderCardProps) {
                     {order.items.map((item, i) => (
                         <li key={i}>
                             {item.quantity}x {item.menuItemName}
-                            {item.note && <span className="text-muted-foreground"> - {item.note}</span>}
                         </li>
                     ))}
                 </ul>
