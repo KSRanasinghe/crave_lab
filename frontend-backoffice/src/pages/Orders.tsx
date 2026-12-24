@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { isAxiosError } from "axios"
 import toast from "react-hot-toast"
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { api } from "@/lib/api"
 import { useAuth } from "@/context/auth-context"
 import type { Order, OrderPage, OrderStatus, PaymentStatus } from "@/types/order"
-import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
+import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -15,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import ComingSoon from "@/pages/ComingSoon"
 
 const PAGE_SIZE = 10
+const MIN_PHONE_DIGITS = 3
 
 // DELIVERED/PICKED_UP are the only "done" states - everything else is still
 // something the Cashier or Kitchen needs to act on (see PRD 5.1, 5.2, 5.3).
@@ -66,6 +68,15 @@ export default function Orders() {
     )
 }
 
+type OrderSearch = { orderNumber: string } | { phone: string }
+
+// Keeps the local digits only, so a pasted 077... or +9477... also works.
+function toLocalPhone(text: string) {
+    let digits = text.replace(/\D/g, "")
+    if (digits.length > 9) digits = digits.replace(/^94/, "")
+    return digits.replace(/^0/, "").slice(0, 9)
+}
+
 // The search/Unfinished/Finished order list, shared by Super Admin's
 // read-only view here and the Cashier dashboard's Orders tab. Cashier passes
 // renderActions for its mark-paid/status buttons; Super Admin leaves it out,
@@ -77,29 +88,40 @@ export function OrderBrowser({ renderActions }: { renderActions?: (order: Order,
     const [refreshKey, setRefreshKey] = useState(0)
     const reload = () => setRefreshKey((k) => k + 1)
 
-    const [searchInput, setSearchInput] = useState("")
-    const [searchQuery, setSearchQuery] = useState("")
+    // Only one of these is filled at a time.
+    const [orderNumber, setOrderNumber] = useState("")
+    const [phone, setPhone] = useState("")
+    const [search, setSearch] = useState<OrderSearch | null>(null)
     const [searchPage, setSearchPage] = useState(0)
     const [searchData, setSearchData] = useState<OrderPage | null>(null)
-    const requestedSearchPage = useRef(searchPage)
 
+    // Wait until typing stops before searching.
     useEffect(() => {
         const timeout = setTimeout(() => {
-            setSearchQuery(searchInput.trim())
+            setSearchData(null)
             setSearchPage(0)
+            if (orderNumber) setSearch({ orderNumber })
+            else if (phone.length >= MIN_PHONE_DIGITS) setSearch({ phone })
+            else setSearch(null)
         }, 400)
         return () => clearTimeout(timeout)
-    }, [searchInput])
+    }, [orderNumber, phone])
 
     useEffect(() => {
-        if (!searchQuery) return
-        requestedSearchPage.current = searchPage
-        api.get<OrderPage>("/api/backoffice/orders/search", { params: { query: searchQuery, page: searchPage, size: PAGE_SIZE } })
+        if (!search) return
+        // Ignore a slow answer for an older search.
+        let ignore = false
+        api.get<OrderPage>("/api/backoffice/orders/search", { params: { ...search, page: searchPage, size: PAGE_SIZE } })
             .then((res) => {
-                if (requestedSearchPage.current === searchPage) setSearchData(res.data)
+                if (!ignore) setSearchData(res.data)
             })
-            .catch((err) => toast.error(errorMessage(err, "Failed to search orders.")))
-    }, [searchQuery, searchPage, refreshKey])
+            .catch((err) => {
+                if (!ignore) toast.error(errorMessage(err, "Failed to search orders."))
+            })
+        return () => {
+            ignore = true
+        }
+    }, [search, searchPage, refreshKey])
 
     const [unfinishedPage, setUnfinishedPage] = useState(0)
     const [unfinishedData, setUnfinishedData] = useState<OrderPage | null>(null)
@@ -129,33 +151,32 @@ export function OrderBrowser({ renderActions }: { renderActions?: (order: Order,
 
     return (
         <div className="space-y-6">
-            <div className="relative">
-                <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-                <Input
-                    placeholder="Search by order number, customer name or phone"
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    className="pr-9 pl-9"
+            <div className="grid gap-4 sm:grid-cols-[10rem_13rem]">
+                <SearchField
+                    id="search-order-number"
+                    label="Order number"
+                    prefix="#"
+                    placeholder="Order number"
+                    value={orderNumber}
+                    onChange={(text) => {
+                        setOrderNumber(text.replace(/\D/g, "").slice(0, 9))
+                        setPhone("")
+                    }}
                 />
-                {searchInput && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="absolute top-1/2 right-1 -translate-y-1/2"
-                        onClick={() => {
-                            setSearchInput("")
-                            setSearchQuery("")
-                            setSearchPage(0)
-                        }}
-                    >
-                        <X className="size-4" />
-                        <span className="sr-only">Clear search</span>
-                    </Button>
-                )}
+                <SearchField
+                    id="search-phone"
+                    label="Phone number"
+                    prefix="+94"
+                    placeholder="771234567"
+                    value={phone}
+                    onChange={(text) => {
+                        setPhone(toLocalPhone(text))
+                        setOrderNumber("")
+                    }}
+                />
             </div>
 
-            {searchQuery ? (
+            {search ? (
                 <OrderListSection
                     data={searchData}
                     page={searchPage}
@@ -192,6 +213,41 @@ export function OrderBrowser({ renderActions }: { renderActions?: (order: Order,
                     </TabsContent>
                 </Tabs>
             )}
+        </div>
+    )
+}
+
+type SearchFieldProps = {
+    id: string
+    label: string
+    prefix: string
+    placeholder: string
+    value: string
+    onChange: (text: string) => void
+}
+
+function SearchField({ id, label, prefix, placeholder, value, onChange }: SearchFieldProps) {
+    return (
+        <div className="space-y-2">
+            <Label htmlFor={id}>{label}</Label>
+            <InputGroup>
+                <InputGroupAddon>{prefix}</InputGroupAddon>
+                <InputGroupInput
+                    id={id}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder={placeholder}
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                />
+                {value && (
+                    <InputGroupAddon align="inline-end">
+                        <InputGroupButton size="icon-xs" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => onChange("")}>
+                            <X />
+                        </InputGroupButton>
+                    </InputGroupAddon>
+                )}
+            </InputGroup>
         </div>
     )
 }
