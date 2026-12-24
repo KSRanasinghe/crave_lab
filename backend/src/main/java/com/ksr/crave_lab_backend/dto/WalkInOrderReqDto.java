@@ -21,7 +21,10 @@ public class WalkInOrderReqDto {
     private String customerTitle;
 
     @NotBlank
-    private String customerName;
+    private String customerFirstName;
+
+    // Optional, matching Customer.lastName (see PRD 5.5).
+    private String customerLastName;
 
     @NotBlank
     @Pattern(regexp = PhoneNumberUtil.E164_PATTERN, message = "Must be a valid mobile number")
