@@ -5,12 +5,14 @@ import lombok.Getter;
 
 import java.math.BigDecimal;
 
-// One point on a revenue chart (see PRD 5.1) - "label" is a date/month/year
-// string depending on the requested period, ready to plug straight into a
-// chart's x-axis without any reshaping on the frontend.
+// One day, month or year in a revenue report.
 @Getter
 @Builder
 public class RevenuePointResDto {
     private final String label;
+    private final long orders;
+    private final BigDecimal cash;
+    private final BigDecimal card;
+    private final BigDecimal online;
     private final BigDecimal revenue;
 }
