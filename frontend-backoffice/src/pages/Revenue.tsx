@@ -2,11 +2,14 @@ import { useEffect, useState } from "react"
 import { isAxiosError } from "axios"
 import toast from "react-hot-toast"
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react"
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { api } from "@/lib/api"
-import type { ReportPeriod, RevenueReport } from "@/types/revenue"
+import type { BestSeller, ReportPeriod, RevenuePoint, RevenueReport } from "@/types/revenue"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -17,8 +20,12 @@ function errorMessage(err: unknown, fallback: string) {
     return (isAxiosError(err) ? err.response?.data?.message : null) ?? fallback
 }
 
+function formatAmount(amount: number) {
+    return amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
 function formatMoney(amount: number) {
-    return `Rs ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    return `Rs ${formatAmount(amount)}`
 }
 
 // The current month in Sri Lanka, same as the backend uses.
@@ -108,8 +115,25 @@ export default function Revenue() {
                 </div>
             </div>
 
-            <TabsContent value={period}>
+            <TabsContent value={period} className="space-y-4">
                 <SummaryCards report={report} isLoading={isLoading} comparedTo={comparedTo} />
+                {isLoading ? (
+                    <Skeleton className="h-80 w-full rounded-xl" />
+                ) : !report || report.orders === 0 ? (
+                    <Card>
+                        <CardContent className="text-muted-foreground py-16 text-center">
+                            {report ? "No sales to show" : "Could not load the report"}
+                        </CardContent>
+                    </Card>
+                ) : (
+                    <>
+                        <RevenueChart period={period} points={report.points} isRunning={isCurrent} />
+                        <div className="grid items-start gap-4 lg:grid-cols-3">
+                            <PaymentsTable key={key} period={period} points={report.points} isRunning={isCurrent} />
+                            <BestSellersTable bestSellers={report.bestSellers} totalRevenue={report.revenue} />
+                        </div>
+                    </>
+                )}
             </TabsContent>
         </Tabs>
     )
@@ -179,5 +203,182 @@ function Change({ current, previous, comparedTo }: { current?: number; previous?
             </span>
             vs {comparedTo}
         </p>
+    )
+}
+
+const CHART_TITLES: Record<ReportPeriod, string> = {
+    DAILY: "Revenue per day (Rs)",
+    MONTHLY: "Revenue per month (Rs)",
+    ANNUAL: "Revenue per year (Rs)",
+}
+
+// Labels come as 2026-12-24, 2026-12 or 2026.
+function shortLabel(label: string) {
+    const [year, month, day] = label.split("-")
+    if (day) return String(Number(day))
+    return month ? MONTH_NAMES[Number(month) - 1].slice(0, 3) : year
+}
+
+function fullLabel(label: string) {
+    const [year, month, day] = label.split("-")
+    return [day && Number(day), month && MONTH_NAMES[Number(month) - 1], year].filter(Boolean).join(" ")
+}
+
+type PointsProps = { period: ReportPeriod; points: RevenuePoint[]; isRunning: boolean }
+
+function RevenueChart({ period, points, isRunning }: PointsProps) {
+    const highest = Math.max(0, ...points.map((point) => point.revenue))
+    const lastLabel = points.at(-1)?.label
+
+    // The day, month or year still going on gets a lighter bar.
+    const bars = points.map((point) => ({
+        ...point,
+        fill: isRunning && point.label === lastLabel ? "color-mix(in oklab, var(--chart-1) 50%, var(--card))" : "var(--chart-1)",
+    }))
+
+    return (
+        <Card size="sm">
+            <CardHeader>
+                <CardTitle>{CHART_TITLES[period]}</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <ChartContainer config={{ revenue: { label: "Revenue" } }} className="aspect-auto h-64 w-full">
+                    <BarChart data={bars}>
+                        <CartesianGrid vertical={false} />
+                        <XAxis dataKey="label" tickFormatter={shortLabel} tickLine={false} axisLine={false} interval="equidistantPreserveStart" />
+                        <YAxis
+                            width="auto"
+                            niceTicks="snap125"
+                            tickLine={false}
+                            axisLine={false}
+                            tickFormatter={(value: number) => value.toLocaleString("en-US", { notation: highest < 10000 ? "standard" : "compact" })}
+                        />
+                        <ChartTooltip
+                            content={
+                                <ChartTooltipContent
+                                    labelFormatter={(label) => fullLabel(String(label)) + (isRunning && label === lastLabel ? " (so far)" : "")}
+                                    formatter={(value, _name, item) => (
+                                        <div className="grid gap-0.5">
+                                            <span className="font-medium tabular-nums">{formatMoney(Number(value))}</span>
+                                            <span className="text-muted-foreground">
+                                                {item.payload.orders} paid {item.payload.orders === 1 ? "order" : "orders"}
+                                            </span>
+                                        </div>
+                                    )}
+                                />
+                            }
+                        />
+                        <Bar dataKey="revenue" maxBarSize={24} radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                </ChartContainer>
+            </CardContent>
+        </Card>
+    )
+}
+
+const ROWS_SHOWN = 6
+const RUNNING_NAMES: Record<ReportPeriod, string> = { DAILY: "Today", MONTHLY: "This month", ANNUAL: "This year" }
+const PERIOD_HEADS: Record<ReportPeriod, string> = { DAILY: "Day", MONTHLY: "Month", ANNUAL: "Year" }
+
+function PaymentsTable({ period, points, isRunning }: PointsProps) {
+    const [showAll, setShowAll] = useState(false)
+
+    const newestFirst = [...points].reverse()
+    const rows = showAll ? newestFirst : newestFirst.slice(0, ROWS_SHOWN)
+    const sum = (field: "orders" | "cash" | "card" | "online" | "revenue") => points.reduce((total, point) => total + point[field], 0)
+    // Online only gets a column once there are online payments.
+    const hasOnline = sum("online") > 0
+
+    return (
+        <Card size="sm" className="lg:col-span-2">
+            <CardHeader>
+                <CardTitle>How it was paid (Rs)</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>{PERIOD_HEADS[period]}</TableHead>
+                            <TableHead className="text-right">Orders</TableHead>
+                            <TableHead className="text-right">Cash</TableHead>
+                            <TableHead className="text-right">Card</TableHead>
+                            {hasOnline && <TableHead className="text-right">Online</TableHead>}
+                            <TableHead className="text-right">Total</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {rows.map((point, index) => (
+                            <TableRow key={point.label}>
+                                <TableCell>
+                                    {isRunning && index === 0 ? RUNNING_NAMES[period] : fullLabel(point.label).replace(/ \d{4}$/, "")}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">{point.orders.toLocaleString("en-US")}</TableCell>
+                                <TableCell className="text-right tabular-nums">{formatAmount(point.cash)}</TableCell>
+                                <TableCell className="text-right tabular-nums">{formatAmount(point.card)}</TableCell>
+                                {hasOnline && <TableCell className="text-right tabular-nums">{formatAmount(point.online)}</TableCell>}
+                                <TableCell className="text-right font-medium tabular-nums">{formatAmount(point.revenue)}</TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                    <TableFooter>
+                        <TableRow>
+                            <TableCell>Total</TableCell>
+                            <TableCell className="text-right tabular-nums">{sum("orders").toLocaleString("en-US")}</TableCell>
+                            <TableCell className="text-right tabular-nums">{formatAmount(sum("cash"))}</TableCell>
+                            <TableCell className="text-right tabular-nums">{formatAmount(sum("card"))}</TableCell>
+                            {hasOnline && <TableCell className="text-right tabular-nums">{formatAmount(sum("online"))}</TableCell>}
+                            <TableCell className="text-right tabular-nums">{formatAmount(sum("revenue"))}</TableCell>
+                        </TableRow>
+                    </TableFooter>
+                </Table>
+                {points.length > ROWS_SHOWN && (
+                    <Button variant="ghost" size="sm" className="mt-2 w-full" onClick={() => setShowAll(!showAll)}>
+                        {showAll ? "Show less" : `Show all ${points.length} ${PERIOD_HEADS[period].toLowerCase()}s`}
+                    </Button>
+                )}
+            </CardContent>
+        </Card>
+    )
+}
+
+function BestSellersTable({ bestSellers, totalRevenue }: { bestSellers: BestSeller[]; totalRevenue: number }) {
+    // The backend sends only the top 5, so the rest is what's left of the total.
+    const everythingElse = totalRevenue - bestSellers.reduce((total, item) => total + item.revenue, 0)
+
+    return (
+        <Card size="sm">
+            <CardHeader>
+                <CardTitle>Best sellers (Rs)</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Item</TableHead>
+                            <TableHead className="text-right">Sold</TableHead>
+                            <TableHead className="text-right">Revenue</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {bestSellers.map((item, index) => (
+                            <TableRow key={index}>
+                                <TableCell className="whitespace-normal">
+                                    {item.name}
+                                    {item.portionType === "LARGE" && " (Large)"}
+                                </TableCell>
+                                <TableCell className="text-right tabular-nums">{item.quantity.toLocaleString("en-US")}</TableCell>
+                                <TableCell className="text-right font-medium tabular-nums">{formatAmount(item.revenue)}</TableCell>
+                            </TableRow>
+                        ))}
+                        {everythingElse >= 0.01 && (
+                            <TableRow className="text-muted-foreground">
+                                <TableCell colSpan={2}>Everything else</TableCell>
+                                <TableCell className="text-right tabular-nums">{formatAmount(everythingElse)}</TableCell>
+                            </TableRow>
+                        )}
+                    </TableBody>
+                </Table>
+            </CardContent>
+        </Card>
     )
 }
