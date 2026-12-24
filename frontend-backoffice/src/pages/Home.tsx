@@ -1,12 +1,14 @@
 import { useAuth } from "@/context/auth-context"
 import KitchenDashboard from "./KitchenDashboard"
+import CashierDashboard from "./CashierDashboard"
 
-// Dashboard landing page. Kitchen has its own full dashboard (#40) - Cashier's
-// and Super Admin's real widgets (orders overview, revenue snapshot, etc.)
-// are added in later feature branches (#39, #58).
+// Dashboard landing page. Kitchen (#40) and Cashier (#39) each have their own
+// full dashboard - Super Admin's real widgets (orders overview, revenue
+// snapshot, etc.) are added in a later feature branch (#58).
 export default function Home() {
     const { auth } = useAuth()
     if (auth?.role === "KITCHEN") return <KitchenDashboard />
+    if (auth?.role === "CASHIER") return <CashierDashboard />
 
     return (
         <div>
