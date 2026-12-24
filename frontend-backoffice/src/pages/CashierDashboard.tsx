@@ -392,10 +392,11 @@ type CustomerSuggestion = {
 
 // The backend stores phone as full E.164 (+94...), but this form only ever
 // works with the local digits - same convention as customerPhone below.
-type CustomerSearchResult = CustomerSuggestion
+type CustomerSearchResult = Omit<CustomerSuggestion, "lastName"> & { lastName: string | null }
 
+// Last name is optional, so an empty one becomes "" to keep the input happy.
 function toCustomerSuggestion(customer: CustomerSearchResult): CustomerSuggestion {
-    return { ...customer, phone: customer.phone.replace(/^\+94/, "") }
+    return { ...customer, lastName: customer.lastName ?? "", phone: customer.phone.replace(/^\+94/, "") }
 }
 
 // The customer form, item/combo picker and cart for a new walk-in order
@@ -428,17 +429,17 @@ function NewOrderForm({ onOrderPlaced }: { onOrderPlaced: (order: Order) => void
 
     // Debounce the phone search so we don't hit the backend on every keystroke.
     useEffect(() => {
-        const timeout = setTimeout(() => setCustomerPhoneQuery(customerPhone), 400)
+        const timeout = setTimeout(() => {
+            setCustomerPhoneQuery(customerPhone)
+            if (customerPhone.length < 3) setCustomerSuggestions([])
+        }, 400)
         return () => clearTimeout(timeout)
     }, [customerPhone])
 
     useEffect(() => {
-        // Too few digits to be a useful match - every number contains these.
-        if (customerPhoneQuery.length < 3) {
-            setCustomerSuggestions([])
-            return
-        }
         requestedCustomerPhoneQuery.current = customerPhoneQuery
+        // Too few digits to be a useful match - every number contains these.
+        if (customerPhoneQuery.length < 3) return
         api.get<CustomerSearchResult[]>("/api/backoffice/customers/search", { params: { phone: customerPhoneQuery } })
             .then((res) => {
                 if (requestedCustomerPhoneQuery.current === customerPhoneQuery) {
