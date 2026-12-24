@@ -9,7 +9,7 @@ import ActivityLog from './pages/ActivityLog'
 import Menu from './pages/Menu'
 import ComboOffers from './pages/ComboOffers'
 import Orders from './pages/Orders'
-import ComingSoon from './pages/ComingSoon'
+import Revenue from './pages/Revenue'
 import ProtectedRoute from './components/ProtectedRoute'
 import GuestRoute from './components/GuestRoute'
 import RoleRoute from './components/RoleRoute'
@@ -17,8 +17,6 @@ import Layout from './components/Layout'
 import { AuthProvider } from './context/AuthContext'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
-// The actual screens for most of these routes aren't built yet (#38-40) -
-// ComingSoon is a placeholder so the nav/routing can be wired up now.
 const router = createBrowserRouter([
     {
         element: <GuestRoute />,
@@ -35,7 +33,7 @@ const router = createBrowserRouter([
                     {
                         element: <RoleRoute allow={["SUPER_ADMIN"]} />,
                         children: [
-                            { path: "/revenue", element: <ComingSoon title="Revenue" /> },
+                            { path: "/revenue", element: <Revenue /> },
                             { path: "/menu", element: <Menu /> },
                             { path: "/combo-offers", element: <ComboOffers /> },
                             { path: "/accounts", element: <Accounts /> },
