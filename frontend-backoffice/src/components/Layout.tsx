@@ -50,9 +50,9 @@ function NavItemLink({ to, label, icon: Icon }: NavItem) {
     )
 }
 
-// Kitchen has one all-in-one dashboard page, so it gets no sidebar - just a
-// slim header with the same theme/logout controls.
-function KitchenLayout({ onToggleTheme }: { onToggleTheme: () => void }) {
+// Kitchen and Cashier each have one all-in-one dashboard page, so they get no
+// sidebar - just a slim header with the same theme/logout controls.
+function SlimLayout({ onToggleTheme }: { onToggleTheme: () => void }) {
     const { logout } = useAuth()
 
     return (
@@ -87,7 +87,7 @@ export default function Layout() {
     const { theme, setTheme } = useTheme()
     const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark")
 
-    if (auth?.role === "KITCHEN") return <KitchenLayout onToggleTheme={toggleTheme} />
+    if (auth?.role === "KITCHEN" || auth?.role === "CASHIER") return <SlimLayout onToggleTheme={toggleTheme} />
 
     const items = NAV_ITEMS.filter((item) => auth && item.roles.includes(auth.role))
 
