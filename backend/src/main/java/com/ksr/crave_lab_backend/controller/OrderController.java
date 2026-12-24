@@ -54,10 +54,11 @@ public class OrderController {
     @GetMapping("/search")
     @PreAuthorize("hasAnyRole('CASHIER', 'SUPER_ADMIN')")
     public OrderPageResDto searchOrders(
-            @RequestParam String query,
+            @RequestParam(required = false) Long orderNumber,
+            @RequestParam(required = false) String phone,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return orderService.searchOrders(query, page, size);
+        return orderService.searchOrders(orderNumber, phone, page, size);
     }
 
     // Kitchen's queue, oldest first, optionally filtered to Delivery vs Pickup (see PRD 5.3).

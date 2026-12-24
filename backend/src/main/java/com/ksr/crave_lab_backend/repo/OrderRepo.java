@@ -20,12 +20,9 @@ public interface OrderRepo extends JpaRepository<Order, Long> {
     // Looks up one order by its public uuid.
     Optional<Order> findByUuid(UUID uuid);
 
-    // Cashier's order search: matches phone, first name or last name.
-    @Query("SELECT o FROM Order o WHERE o.customer.customerPhone.phone LIKE CONCAT('%', :query, '%') " +
-            "OR LOWER(o.customer.firstName) LIKE LOWER(CONCAT('%', :query, '%')) " +
-            "OR LOWER(o.customer.lastName) LIKE LOWER(CONCAT('%', :query, '%')) " +
-            "ORDER BY o.createdAt DESC")
-    Page<Order> searchByCustomerPhoneOrName(@Param("query") String query, Pageable pageable);
+    // Order search by any part of the customer's phone number, newest first.
+    @Query("SELECT o FROM Order o WHERE o.customer.customerPhone.phone LIKE CONCAT('%', :phone, '%') ORDER BY o.createdAt DESC")
+    Page<Order> searchByPhone(@Param("phone") String phone, Pageable pageable);
 
     // Kitchen's queue: active orders, oldest first.
     List<Order> findByStatusInOrderByCreatedAtAsc(Collection<OrderStatus> statuses);
