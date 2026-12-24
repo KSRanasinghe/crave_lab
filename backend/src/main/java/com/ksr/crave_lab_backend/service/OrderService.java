@@ -32,6 +32,7 @@ import com.ksr.crave_lab_backend.repo.PaymentRepo;
 import com.ksr.crave_lab_backend.util.PaginationUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -194,25 +195,23 @@ public class OrderService {
         return toResDto(findByUuid(uuid));
     }
 
-    // Tries the query as an order number first, otherwise searches by
-    // customer name/phone (see PRD 5.2).
-    public OrderPageResDto searchOrders(String query, int page, int size) {
-        String trimmed = query.trim();
-        try {
-            long orderNumber = Long.parseLong(trimmed);
-            List<OrderResDto> match = orderRepo.findById(orderNumber)
-                    .map(order -> List.of(toResDto(order)))
-                    .orElse(List.of());
-            return OrderPageResDto.builder()
-                    .entries(match)
-                    .page(0)
-                    .totalPages(match.isEmpty() ? 0 : 1)
-                    .totalElements(match.size())
-                    .build();
-        } catch (NumberFormatException notAnOrderNumber) {
-            Page<Order> result = orderRepo.searchByCustomerPhoneOrName(trimmed, PaginationUtil.of(page, size));
-            return toPageResDto(result);
+    // Search by exact order number, or by any part of the phone number (see PRD 5.2).
+    public OrderPageResDto searchOrders(Long orderNumber, String phone, int page, int size) {
+        if ((orderNumber == null) == (phone == null)) {
+            throw new InvalidOrderOperationException("Search by either order number or phone number");
         }
+
+        if (orderNumber != null) {
+            List<Order> match = orderRepo.findById(orderNumber).stream().toList();
+            return toPageResDto(new PageImpl<>(match, PaginationUtil.of(0, 1), match.size()));
+        }
+
+        // Phones are saved as +94..., so spaces and the first 0 never match.
+        String digits = phone.replaceAll("[^0-9]", "").replaceFirst("^0", "");
+        if (digits.isEmpty()) {
+            throw new InvalidOrderOperationException("Phone number must contain digits");
+        }
+        return toPageResDto(orderRepo.searchByPhone(digits, PaginationUtil.of(page, size)));
     }
 
     private OrderPageResDto toPageResDto(Page<Order> result) {
