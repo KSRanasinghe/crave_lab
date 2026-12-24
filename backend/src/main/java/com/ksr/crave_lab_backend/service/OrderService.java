@@ -76,7 +76,7 @@ public class OrderService {
         }
 
         Customer customer = customerService.findOrCreateWalkIn(
-                request.getCustomerTitle(), request.getCustomerName(), request.getCustomerPhone());
+                request.getCustomerTitle(), request.getCustomerFirstName(), request.getCustomerLastName(), request.getCustomerPhone());
 
         Order order = new Order();
         order.setCustomer(customer);
