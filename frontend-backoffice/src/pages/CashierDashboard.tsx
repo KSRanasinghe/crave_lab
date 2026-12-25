@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react"
 import { isAxiosError } from "axios"
 import toast from "react-hot-toast"
-import { Loader2, Plus, Trash2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, Loader2, Plus, Trash2 } from "lucide-react"
 import { api } from "@/lib/api"
+import { toLocalPhone } from "@/lib/phone"
+import { isValidQuantity, QUANTITY_ERROR } from "@/lib/quantity"
 import { useAuth } from "@/context/auth-context"
 import { useOrderUpdates } from "@/hooks/use-order-updates"
 import type { MenuItem, PortionType } from "@/types/menu"
 import type { ComboOffer } from "@/types/combo-offer"
 import type { Order, OrderPage, OrderStatus, PaymentStatus } from "@/types/order"
+import LoadError from "@/components/LoadError"
+import QuantityInput from "@/components/QuantityInput"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -24,6 +28,8 @@ import { OrderBrowser } from "@/pages/Orders"
 // the rest (Picked up/Delivered) is tracked from the Orders tab instead, so
 // the card frees up for the next order right away.
 const CURRENT_ORDER_STATUSES: OrderStatus[] = ["PENDING", "PREPARING", "COMPLETED"]
+
+const UNPAID_PAGE_SIZE = 10
 
 function errorMessage(err: unknown, fallback: string) {
     return (isAxiosError(err) ? err.response?.data?.message : null) ?? fallback
@@ -158,14 +164,18 @@ function MarkPaidButtons({ order, onDone }: { order: Order; onDone: () => void }
 // The orders still waiting on payment, oldest first, so the Cashier doesn't
 // have to switch to the Orders tab just to mark one paid.
 function UnpaidOrdersCard({ refreshKey, onPaid }: { refreshKey: number; onPaid: () => void }) {
-    const [unpaidOrders, setUnpaidOrders] = useState<Order[] | null>(null)
+    const [page, setPage] = useState(0)
+    const [data, setData] = useState<OrderPage | null>(null)
 
     useEffect(() => {
         // Ignore a slow answer for an older request.
         let ignore = false
-        api.get<OrderPage>("/api/backoffice/orders", { params: { unpaidOnly: true, size: 50 } })
+        api.get<OrderPage>("/api/backoffice/orders", { params: { unpaidOnly: true, page, size: UNPAID_PAGE_SIZE } })
             .then((res) => {
-                if (!ignore) setUnpaidOrders(res.data.entries)
+                if (ignore) return
+                // This page is empty now, so go back one page.
+                if (page > 0 && res.data.entries.length === 0) setPage(page - 1)
+                else setData(res.data)
             })
             .catch((err) => {
                 if (!ignore) toast.error(errorMessage(err, "Failed to load orders awaiting payment."), { id: "unpaid-orders" })
@@ -173,17 +183,19 @@ function UnpaidOrdersCard({ refreshKey, onPaid }: { refreshKey: number; onPaid: 
         return () => {
             ignore = true
         }
-    }, [refreshKey])
+    }, [page, refreshKey])
+
+    const isLoading = data === null || data.page !== page
 
     return (
         <Card>
             <CardContent>
                 <p className="font-medium">Needs payment</p>
-                {unpaidOrders !== null && unpaidOrders.length === 0 ? (
+                {data?.entries.length === 0 ? (
                     <p className="text-muted-foreground text-sm">No data yet.</p>
                 ) : (
                     <div className="overflow-x-auto rounded-lg border">
-                        <Table>
+                        <Table className="max-xl:[&_:is(td,th)]:px-1">
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Order #</TableHead>
@@ -192,10 +204,10 @@ function UnpaidOrdersCard({ refreshKey, onPaid }: { refreshKey: number; onPaid: 
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {unpaidOrders?.map((order) => (
+                                {data?.entries.map((order) => (
                                     <TableRow key={order.uuid}>
                                         <TableCell className="font-medium">#{order.orderNumber}</TableCell>
-                                        <TableCell>{order.customerName}</TableCell>
+                                        <TableCell className="wrap-anywhere whitespace-normal">{order.customerName}</TableCell>
                                         <TableCell className="text-right">
                                             <MarkPaidButtons order={order} onDone={onPaid} />
                                         </TableCell>
@@ -203,6 +215,27 @@ function UnpaidOrdersCard({ refreshKey, onPaid }: { refreshKey: number; onPaid: 
                                 ))}
                             </TableBody>
                         </Table>
+                    </div>
+                )}
+                {data !== null && data.totalPages > 1 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-muted-foreground text-sm">
+                            Page {page + 1} of {data.totalPages} ({data.totalElements} total)
+                        </p>
+                        <div className="flex gap-2">
+                            <Button variant="outline" size="icon-sm" aria-label="Previous" disabled={page === 0 || isLoading} onClick={() => setPage(page - 1)}>
+                                <ChevronLeft className="size-4" />
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="icon-sm"
+                                aria-label="Next"
+                                disabled={page + 1 >= data.totalPages || isLoading}
+                                onClick={() => setPage(page + 1)}
+                            >
+                                <ChevronRight className="size-4" />
+                            </Button>
+                        </div>
                     </div>
                 )}
             </CardContent>
@@ -229,14 +262,9 @@ export default function CashierDashboard() {
     function refreshCurrentOrder() {
         // Ignore a slow older answer, so it can't replace a newer one.
         const load = ++latestLoad.current
-        api.get<OrderPage>("/api/backoffice/orders", { params: { status: CURRENT_ORDER_STATUSES, size: 100 } })
+        api.get<OrderPage>("/api/backoffice/orders", { params: { status: CURRENT_ORDER_STATUSES, oldestFirst: true, size: 1 } })
             .then((res) => {
-                if (load !== latestLoad.current) return
-                const oldest = res.data.entries.reduce<Order | null>(
-                    (earliest, order) => (!earliest || order.createdAt < earliest.createdAt ? order : earliest),
-                    null,
-                )
-                setCurrentOrder(oldest)
+                if (load === latestLoad.current) setCurrentOrder(res.data.entries[0] ?? null)
             })
             .catch(() => {
                 // Keep showing the last known state if the refresh fails.
@@ -262,8 +290,9 @@ export default function CashierDashboard() {
             </TabsList>
 
             <TabsContent value="new-order" className="pt-4">
-                <div className="grid items-start gap-4 lg:grid-cols-3">
-                    <div className="min-w-0 space-y-4 lg:col-span-1">
+                {/* On a phone the form comes before "Needs payment", so this column's cards join the grid themselves. */}
+                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+                    <div className="contents min-w-0 lg:col-span-1 lg:block lg:space-y-4">
                         <Card>
                             <CardContent>
                                 <h1 className="text-2xl font-semibold">
@@ -312,7 +341,9 @@ export default function CashierDashboard() {
                             )
                         )}
 
-                        <UnpaidOrdersCard refreshKey={unpaidRefreshKey} onPaid={refreshDashboard} />
+                        <div className="order-last min-w-0">
+                            <UnpaidOrdersCard refreshKey={unpaidRefreshKey} onPaid={refreshDashboard} />
+                        </div>
                     </div>
 
                     <div className="min-w-0 lg:col-span-2">
@@ -341,9 +372,14 @@ type VariantOption = {
     label: string
 }
 
+// Items in a deactivated category are not for sale either.
+function isForSale(item: MenuItem) {
+    return item.active && item.categoryActive !== false
+}
+
 function buildVariantOptions(items: MenuItem[]): VariantOption[] {
     return items
-        .filter((item) => item.active)
+        .filter(isForSale)
         .flatMap((item) =>
             item.variants.map((variant) => ({
                 variantUuid: variant.uuid,
@@ -361,17 +397,21 @@ function buildVariantOptions(items: MenuItem[]): VariantOption[] {
 function buildCategoryOptions(items: MenuItem[]): { uuid: string; name: string }[] {
     const seen = new Map<string, string>()
     for (const item of items) {
-        if (item.active && !seen.has(item.categoryUuid)) seen.set(item.categoryUuid, item.categoryName)
+        if (isForSale(item) && !seen.has(item.categoryUuid)) seen.set(item.categoryUuid, item.categoryName)
     }
     return Array.from(seen, ([uuid, name]) => ({ uuid, name }))
 }
 
-type CartLine = {
+type SavedCartLine = {
     kind: "item" | "combo"
     refUuid: string
     label: string
-    unitPrice: number
     quantity: number
+}
+
+type CartLine = SavedCartLine & {
+    unitPrice: number
+    available: boolean
 }
 
 const TITLE_OPTIONS = ["Mr", "Mrs", "Ms", "Dr"]
@@ -398,6 +438,10 @@ function toCustomerSuggestion(customer: CustomerSearchResult): CustomerSuggestio
     return { ...customer, lastName: customer.lastName ?? "", phone: customer.phone.replace(/^\+94/, "") }
 }
 
+function fullName(...parts: string[]) {
+    return parts.map((part) => part.trim()).filter(Boolean).join(" ")
+}
+
 // The customer form, item/combo picker and cart for a new walk-in order
 // (see PRD 5.2). Always a Pickup order - the backend hardcodes that for
 // walk-ins, since a customer at the counter was never going to be delivered to.
@@ -405,13 +449,21 @@ function NewOrderForm({ onOrderPlaced }: { onOrderPlaced: (order: Order) => void
     const [menuItems, setMenuItems] = useState<MenuItem[]>([])
     const [comboOffers, setComboOffers] = useState<ComboOffer[]>([])
 
+    const [menuFailed, setMenuFailed] = useState(false)
+
+    function loadMenu() {
+        return Promise.all([
+            api.get<MenuItem[]>("/api/backoffice/menu-items"),
+            api.get<ComboOffer[]>("/api/backoffice/combo-offers"),
+        ]).then(([items, combos]) => {
+            setMenuItems(items.data)
+            setComboOffers(combos.data)
+            setMenuFailed(false)
+        })
+    }
+
     useEffect(() => {
-        api.get<MenuItem[]>("/api/backoffice/menu-items")
-            .then((res) => setMenuItems(res.data))
-            .catch(() => toast.error("Failed to load menu items."))
-        api.get<ComboOffer[]>("/api/backoffice/combo-offers")
-            .then((res) => setComboOffers(res.data))
-            .catch(() => toast.error("Failed to load combo offers."))
+        loadMenu().catch(() => setMenuFailed(true))
     }, [])
 
     const variantOptions = buildVariantOptions(menuItems)
@@ -424,6 +476,9 @@ function NewOrderForm({ onOrderPlaced }: { onOrderPlaced: (order: Order) => void
     const [customerPhone, setCustomerPhone] = useState("")
     const [customerSuggestions, setCustomerSuggestions] = useState<CustomerSuggestion[]>([])
     const [customerPhoneQuery, setCustomerPhoneQuery] = useState("")
+    const savedCustomer = customerSuggestions.find((customer) => customer.phone === customerPhone)
+    const savedName = savedCustomer && fullName(savedCustomer.title, savedCustomer.firstName, savedCustomer.lastName)
+    const isOtherName = !!customerFirstName.trim() && savedName !== fullName(customerTitle, customerFirstName, customerLastName)
     const requestedCustomerPhoneQuery = useRef(customerPhoneQuery)
 
     // Debounce the phone search so we don't hit the backend on every keystroke.
@@ -448,20 +503,29 @@ function NewOrderForm({ onOrderPlaced }: { onOrderPlaced: (order: Order) => void
             .catch(() => {})
     }, [customerPhoneQuery])
 
-    const [cart, setCart] = useState<CartLine[]>([])
+    const [savedCart, setCart] = useState<SavedCartLine[]>([])
+    // Name and price always come from the latest menu, never from when the line was added.
+    const cart: CartLine[] = savedCart.map((line) => {
+        if (line.kind === "item") {
+            const option = variantOptions.find((o) => o.variantUuid === line.refUuid)
+            return { ...line, label: option?.label ?? line.label, unitPrice: option?.price ?? 0, available: !!option }
+        }
+        const combo = activeComboOffers.find((c) => c.uuid === line.refUuid)
+        return { ...line, label: combo?.name ?? line.label, unitPrice: combo?.price ?? 0, available: !!combo }
+    })
     const [itemCategoryFilter, setItemCategoryFilter] = useState("all")
     const [pickerVariantUuid, setPickerVariantUuid] = useState("")
     const [pickerComboUuid, setPickerComboUuid] = useState("")
     const [formError, setFormError] = useState<string | null>(null)
     const [isPlacing, setIsPlacing] = useState(false)
 
-    function addLine(kind: "item" | "combo", refUuid: string, label: string, unitPrice: number) {
+    function addLine(kind: "item" | "combo", refUuid: string, label: string) {
         setCart((lines) => {
             const existing = lines.find((line) => line.kind === kind && line.refUuid === refUuid)
             if (existing) {
                 return lines.map((line) => (line === existing ? { ...line, quantity: line.quantity + 1 } : line))
             }
-            return [...lines, { kind, refUuid, label, unitPrice, quantity: 1 }]
+            return [...lines, { kind, refUuid, label, quantity: 1 }]
         })
     }
 
@@ -476,14 +540,14 @@ function NewOrderForm({ onOrderPlaced }: { onOrderPlaced: (order: Order) => void
     function handleAddItem() {
         const option = variantOptions.find((o) => o.variantUuid === pickerVariantUuid)
         if (!option) return
-        addLine("item", option.variantUuid, option.label, option.price)
+        addLine("item", option.variantUuid, option.label)
         setPickerVariantUuid("")
     }
 
     function handleAddCombo() {
         const combo = activeComboOffers.find((c) => c.uuid === pickerComboUuid)
         if (!combo) return
-        addLine("combo", combo.uuid, combo.name, combo.price)
+        addLine("combo", combo.uuid, combo.name)
         setPickerComboUuid("")
     }
 
@@ -515,6 +579,14 @@ function NewOrderForm({ onOrderPlaced }: { onOrderPlaced: (order: Order) => void
             setFormError("Add at least one item or combo offer.")
             return
         }
+        if (cart.some((line) => !line.available)) {
+            setFormError("Remove what is no longer available from the cart.")
+            return
+        }
+        if (cart.some((line) => !isValidQuantity(line.quantity))) {
+            setFormError(QUANTITY_ERROR)
+            return
+        }
 
         setIsPlacing(true)
         try {
@@ -525,12 +597,16 @@ function NewOrderForm({ onOrderPlaced }: { onOrderPlaced: (order: Order) => void
                 customerPhone: `+94${customerPhone}`,
                 items: cart.filter((line) => line.kind === "item").map((line) => ({ menuItemVariantUuid: line.refUuid, quantity: line.quantity })),
                 comboOffers: cart.filter((line) => line.kind === "combo").map((line) => ({ comboOfferUuid: line.refUuid, quantity: line.quantity })),
+                // The backend refuses the order if this isn't the price anymore.
+                expectedTotal: Number(cartTotal.toFixed(2)),
             })
             toast.success(`Order #${res.data.orderNumber} placed.`)
             onOrderPlaced(res.data)
             resetForm()
         } catch (err) {
             setFormError(errorMessage(err, "Failed to place the order. Please try again."))
+            // The menu may have changed, so show the latest prices.
+            loadMenu().catch(() => {})
         } finally {
             setIsPlacing(false)
         }
@@ -566,8 +642,7 @@ function NewOrderForm({ onOrderPlaced }: { onOrderPlaced: (order: Order) => void
                                     // Ignore the library's own reverts (closing the popup on blur/Escape
                                     // clears back to "") - only react to the customer actually typing.
                                     if (reason !== "input-change") return
-                                    const digits = next.replace(/\D/g, "").slice(0, 9)
-                                    setCustomerPhone(digits)
+                                    setCustomerPhone(toLocalPhone(next))
                                 }}
                                 value={null}
                                 onValueChange={(customer: CustomerSuggestion | null) => {
@@ -611,6 +686,7 @@ function NewOrderForm({ onOrderPlaced }: { onOrderPlaced: (order: Order) => void
                             <Input
                                 id="customer-first-name"
                                 value={customerFirstName}
+                                maxLength={50}
                                 onChange={(e) => setCustomerFirstName(e.target.value)}
                                 disabled={isPlacing}
                             />
@@ -620,13 +696,19 @@ function NewOrderForm({ onOrderPlaced }: { onOrderPlaced: (order: Order) => void
                             <Input
                                 id="customer-last-name"
                                 value={customerLastName}
+                                maxLength={50}
                                 onChange={(e) => setCustomerLastName(e.target.value)}
                                 disabled={isPlacing}
                             />
                         </div>
                     </div>
+                    {savedName && isOtherName && (
+                        <p className="text-muted-foreground text-sm">This number is saved as {savedName}. The order will use that name.</p>
+                    )}
                 </CardContent>
             </Card>
+
+            {menuFailed && <LoadError message="Couldn't load the menu." onRetry={() => loadMenu().catch(() => toast.error("Still can't load the menu."))} />}
 
             <Card>
                 <CardContent>
@@ -698,14 +780,16 @@ function NewOrderForm({ onOrderPlaced }: { onOrderPlaced: (order: Order) => void
                             {cart.map((line) => (
                                 <li key={`${line.kind}-${line.refUuid}`} className="flex flex-wrap items-center gap-2 py-2">
                                     <span className="min-w-0 flex-1 truncate text-sm">{line.label}</span>
-                                    <span className="text-muted-foreground text-sm">{line.unitPrice.toFixed(2)} each</span>
-                                    <Input
-                                        type="number"
-                                        min={1}
+                                    {line.available ? (
+                                        <span className="text-muted-foreground text-sm">{line.unitPrice.toFixed(2)} each</span>
+                                    ) : (
+                                        <span className="text-destructive text-sm">Not available</span>
+                                    )}
+                                    <QuantityInput
+                                        label={`Quantity of ${line.label}`}
                                         value={line.quantity}
-                                        onChange={(e) => setLineQuantity(line.kind, line.refUuid, Math.max(1, Number(e.target.value)))}
+                                        onChange={(quantity) => setLineQuantity(line.kind, line.refUuid, quantity)}
                                         disabled={isPlacing}
-                                        className="w-16"
                                     />
                                     <span className="w-20 text-right text-sm font-medium">{(line.unitPrice * line.quantity).toFixed(2)}</span>
                                     <Button

@@ -4,6 +4,7 @@ import toast from "react-hot-toast"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { api } from "@/lib/api"
 import type { ActivityLogPage } from "@/types/activity-log"
+import LoadError from "@/components/LoadError"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -17,6 +18,8 @@ function errorMessage(err: unknown, fallback: string) {
 export default function ActivityLog() {
     const [page, setPage] = useState(0)
     const [data, setData] = useState<ActivityLogPage | null>(null)
+    const [loadFailed, setLoadFailed] = useState(false)
+    const [retryKey, setRetryKey] = useState(0)
     // Lets a response that's no longer for the current page be ignored, so
     // clicking Next/Previous again before a slow request resolves can't let
     // a stale response overwrite newer data.
@@ -29,10 +32,27 @@ export default function ActivityLog() {
             .then((res) => {
                 if (requestedPage.current === page) setData(res.data)
             })
-            .catch((err) => toast.error(errorMessage(err, "Failed to load the activity log.")))
-    }, [page])
+            .catch((err) => {
+                setLoadFailed(true)
+                toast.error(errorMessage(err, "Failed to load the activity log."))
+            })
+    }, [page, retryKey])
+
+    function retryLoad() {
+        setLoadFailed(false)
+        setRetryKey((k) => k + 1)
+    }
 
     const isLoading = data === null || data.page !== page
+
+    if (data === null && loadFailed) {
+        return (
+            <div className="space-y-6">
+                <h1 className="text-2xl font-semibold">Activity Log</h1>
+                <LoadError message="Couldn't load the activity log." onRetry={retryLoad} />
+            </div>
+        )
+    }
 
     return (
         <div className="space-y-6">

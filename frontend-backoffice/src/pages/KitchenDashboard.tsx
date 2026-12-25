@@ -9,6 +9,7 @@ import type { Order, OrderPage, OrderStatus } from "@/types/order"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -115,7 +116,7 @@ export default function KitchenDashboard() {
                             <div className="bg-primary/10 text-primary flex size-16 shrink-0 items-center justify-center rounded-full text-2xl font-semibold">
                                 {pendingCount}
                             </div>
-                            <p className="font-medium">Pending orders today</p>
+                            <p className="font-medium">Pending orders</p>
                             <p className="text-muted-foreground text-sm">Waiting to start prep.</p>
                         </CardContent>
                     </Card>
@@ -180,19 +181,49 @@ function NextOrderCard({ order, busy, onAdvance }: NextOrderCardProps) {
                 <p className="text-sm">
                     {order.customerName} &middot; {ORDER_TYPE_LABEL[order.orderType]}
                 </p>
-                <ul className="space-y-1 text-sm">
-                    {order.items.map((item, i) => (
-                        <li key={i}>
-                            {item.quantity}x {item.menuItemName}
-                            {item.portionType === "LARGE" && " (Large)"}
-                        </li>
-                    ))}
-                </ul>
+                <DishList order={order} />
                 <Button onClick={() => onAdvance(order)} disabled={busy}>
                     {isPreparing ? "Complete" : "Start Prep"}
                 </Button>
             </CardContent>
         </Card>
+    )
+}
+
+function DishList({ order }: { order: Order }) {
+    return (
+        <ul className="space-y-1 text-sm">
+            {order.items.map((item, i) => (
+                <li key={i}>
+                    {item.quantity}x {item.menuItemName}
+                    {item.portionType === "LARGE" && " (Large)"}
+                </li>
+            ))}
+        </ul>
+    )
+}
+
+// Opens the dishes of an order that isn't the current one (see PRD 5.3).
+function ViewDishesButton({ order }: { order: Order }) {
+    const [open, setOpen] = useState(false)
+
+    return (
+        <>
+            <Button variant="outline" size="sm" aria-label={`View order ${order.orderNumber}`} onClick={() => setOpen(true)}>
+                View
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Order #{order.orderNumber}</DialogTitle>
+                        <DialogDescription>
+                            {order.customerName} &middot; {ORDER_TYPE_LABEL[order.orderType]}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DishList order={order} />
+                </DialogContent>
+            </Dialog>
+        </>
     )
 }
 
@@ -212,9 +243,12 @@ function QueueTable({ orders }: { orders: Order[] }) {
                                 </Badge>
                             </div>
                             <p className="text-sm">{order.customerName}</p>
-                            <p className="text-muted-foreground text-sm">
-                                {ORDER_TYPE_LABEL[order.orderType]} &middot; {new Date(order.createdAt).toLocaleTimeString()}
-                            </p>
+                            <div className="flex items-center justify-between gap-2">
+                                <p className="text-muted-foreground text-sm">
+                                    {ORDER_TYPE_LABEL[order.orderType]} &middot; {new Date(order.createdAt).toLocaleTimeString()}
+                                </p>
+                                <ViewDishesButton order={order} />
+                            </div>
                         </CardContent>
                     </Card>
                 ))}
@@ -229,6 +263,7 @@ function QueueTable({ orders }: { orders: Order[] }) {
                             <TableHead>Type</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead className="text-right">Placed</TableHead>
+                            <TableHead className="text-right">Dishes</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -244,6 +279,9 @@ function QueueTable({ orders }: { orders: Order[] }) {
                                 </TableCell>
                                 <TableCell className="text-muted-foreground text-right">
                                     {new Date(order.createdAt).toLocaleTimeString()}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    <ViewDishesButton order={order} />
                                 </TableCell>
                             </TableRow>
                         ))}
@@ -292,9 +330,12 @@ function FinishedToday({ refreshKey }: { refreshKey: number }) {
                         <CardContent>
                             <p className="font-medium">Order #{order.orderNumber}</p>
                             <p className="text-sm">{order.customerName}</p>
-                            <p className="text-muted-foreground text-sm">
-                                {ORDER_TYPE_LABEL[order.orderType]} &middot; {new Date(order.createdAt).toLocaleTimeString()}
-                            </p>
+                            <div className="flex items-center justify-between gap-2">
+                                <p className="text-muted-foreground text-sm">
+                                    {ORDER_TYPE_LABEL[order.orderType]} &middot; {new Date(order.createdAt).toLocaleTimeString()}
+                                </p>
+                                <ViewDishesButton order={order} />
+                            </div>
                         </CardContent>
                     </Card>
                 ))}
@@ -308,13 +349,14 @@ function FinishedToday({ refreshKey }: { refreshKey: number }) {
                             <TableHead>Customer</TableHead>
                             <TableHead>Type</TableHead>
                             <TableHead className="text-right">Placed</TableHead>
+                            <TableHead className="text-right">Dishes</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {data === null &&
                             Array.from({ length: 3 }).map((_, i) => (
                                 <TableRow key={i}>
-                                    <TableCell colSpan={4}>
+                                    <TableCell colSpan={5}>
                                         <Skeleton className="h-5 w-full" />
                                     </TableCell>
                                 </TableRow>
@@ -322,7 +364,7 @@ function FinishedToday({ refreshKey }: { refreshKey: number }) {
 
                         {data?.entries.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={4} className="text-muted-foreground text-center">
+                                <TableCell colSpan={5} className="text-muted-foreground text-center">
                                     No finished orders yet today.
                                 </TableCell>
                             </TableRow>
@@ -335,6 +377,9 @@ function FinishedToday({ refreshKey }: { refreshKey: number }) {
                                 <TableCell>{ORDER_TYPE_LABEL[order.orderType]}</TableCell>
                                 <TableCell className="text-muted-foreground text-right">
                                     {new Date(order.createdAt).toLocaleTimeString()}
+                                </TableCell>
+                                <TableCell className="text-right">
+                                    <ViewDishesButton order={order} />
                                 </TableCell>
                             </TableRow>
                         ))}

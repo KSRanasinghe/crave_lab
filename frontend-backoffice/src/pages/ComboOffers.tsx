@@ -3,12 +3,17 @@ import { isAxiosError } from "axios"
 import toast from "react-hot-toast"
 import { Eye, EyeOff, Image as ImageIcon, Loader2, Pencil, Plus, Trash2 } from "lucide-react"
 import { api } from "@/lib/api"
+import { parsePrice, PRICE_ERROR } from "@/lib/price"
+import { isValidQuantity, QUANTITY_ERROR } from "@/lib/quantity"
 import type { MenuItem, PortionType } from "@/types/menu"
 import type { ComboOffer, ComboOfferItem, ComboOfferRequest } from "@/types/combo-offer"
+import LoadError from "@/components/LoadError"
+import QuantityInput from "@/components/QuantityInput"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -34,7 +39,7 @@ type VariantOption = {
 
 function buildVariantOptions(items: MenuItem[]): VariantOption[] {
     return items
-        .filter((item) => item.active)
+        .filter((item) => item.active && item.categoryActive !== false)
         .flatMap((item) =>
             item.variants.map((variant) => ({
                 variantUuid: variant.uuid,
@@ -51,9 +56,21 @@ function buildVariantOptions(items: MenuItem[]): VariantOption[] {
 function buildCategoryOptions(items: MenuItem[]): { uuid: string; name: string }[] {
     const seen = new Map<string, string>()
     for (const item of items) {
-        if (item.active && !seen.has(item.categoryUuid)) seen.set(item.categoryUuid, item.categoryName)
+        if (item.active && item.categoryActive !== false && !seen.has(item.categoryUuid)) seen.set(item.categoryUuid, item.categoryName)
     }
     return Array.from(seen, ([uuid, name]) => ({ uuid, name }))
+}
+
+function ComboItemList({ items }: { items: ComboOfferItem[] }) {
+    return (
+        <ul className="space-y-0.5 text-sm">
+            {items.map((item) => (
+                <li key={item.menuItemVariantUuid}>
+                    {item.quantity}x {item.menuItemName} ({portionLabel(item.portionType)})
+                </li>
+            ))}
+        </ul>
+    )
 }
 
 type ComboOfferForm = {
@@ -70,18 +87,24 @@ const EMPTY_FORM: ComboOfferForm = { name: "", imageUrl: "", price: "", items: [
 export default function ComboOffers() {
     const [comboOffers, setComboOffers] = useState<ComboOffer[] | null>(null)
     const [menuItems, setMenuItems] = useState<MenuItem[]>([])
+    const [loadFailed, setLoadFailed] = useState(false)
 
     function loadComboOffers() {
         return api.get<ComboOffer[]>("/api/backoffice/combo-offers").then((res) => setComboOffers(res.data))
     }
 
+    function loadMenuItems() {
+        return api.get<MenuItem[]>("/api/backoffice/menu-items").then((res) => setMenuItems(res.data))
+    }
+
     useEffect(() => {
-        loadComboOffers().catch((err) => toast.error(errorMessage(err, "Failed to load combo offers.")))
-        api
-            .get<MenuItem[]>("/api/backoffice/menu-items")
-            .then((res) => setMenuItems(res.data))
-            .catch(() => toast.error("Failed to load menu items for the item picker."))
+        Promise.all([loadComboOffers(), loadMenuItems()]).catch(() => setLoadFailed(true))
     }, [])
+
+    function retryLoad() {
+        setLoadFailed(false)
+        Promise.all([loadComboOffers(), loadMenuItems()]).catch(() => setLoadFailed(true))
+    }
 
     const variantOptions = buildVariantOptions(menuItems)
     const categoryOptions = buildCategoryOptions(menuItems)
@@ -165,6 +188,19 @@ export default function ComboOffers() {
     async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
         e.preventDefault()
         setFormError(null)
+        if (!form.name.trim()) {
+            setFormError("Enter a name.")
+            return
+        }
+        const price = parsePrice(form.price)
+        if (price === null) {
+            setFormError(PRICE_ERROR)
+            return
+        }
+        if (form.items.some((item) => !isValidQuantity(item.quantity))) {
+            setFormError(QUANTITY_ERROR)
+            return
+        }
         // Backend allows a combo offer without a photo, but the app requires
         // one - customers browsing the menu need to see what they're ordering.
         if (!form.imageUrl) {
@@ -179,7 +215,7 @@ export default function ComboOffers() {
         const payload: ComboOfferRequest = {
             name: form.name,
             imageUrl: form.imageUrl || null,
-            price: Number(form.price),
+            price,
             items: form.items.map((i) => ({ menuItemVariantUuid: i.menuItemVariantUuid, quantity: i.quantity })),
         }
         try {
@@ -226,6 +262,40 @@ export default function ComboOffers() {
         setPickerVariantUuid("") // the previously picked item may not be in this category
     }
 
+    // Shared by the phone cards and the table.
+    function renderActions(comboOffer: ComboOffer) {
+        const isPending = pendingUuid === comboOffer.uuid
+        return (
+            <div className="flex justify-end gap-2">
+                {comboOffer.imageUrl && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label="Photo"
+                        onClick={() => setPreviewImageUrl(comboOffer.imageUrl)}
+                    >
+                        <ImageIcon className="size-4" />
+                        <span className="hidden lg:inline">Photo</span>
+                    </Button>
+                )}
+                <Button variant="outline" size="sm" aria-label="Edit" onClick={() => openEdit(comboOffer)}>
+                    <Pencil className="size-4" />
+                    <span className="hidden lg:inline">Edit</span>
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={comboOffer.active ? "Deactivate" : "Reactivate"}
+                    disabled={isPending}
+                    onClick={() => handleToggleActive(comboOffer)}
+                >
+                    {comboOffer.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    <span className="hidden lg:inline">{comboOffer.active ? "Deactivate" : "Reactivate"}</span>
+                </Button>
+            </div>
+        )
+    }
+
     return (
         <div className="space-y-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -239,90 +309,82 @@ export default function ComboOffers() {
                 </Button>
             </div>
 
-            <div className="rounded-lg border">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Name</TableHead>
-                            <TableHead>Items</TableHead>
-                            <TableHead>Price</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
+            {loadFailed ? (
+                <LoadError message="Couldn't load the combo offers." onRetry={retryLoad} />
+            ) : (
+                <>
+                    <div className="space-y-3 lg:hidden">
                         {comboOffers === null &&
-                            Array.from({ length: 3 }).map((_, i) => (
-                                <TableRow key={i}>
-                                    <TableCell colSpan={5}>
-                                        <Skeleton className="h-5 w-full" />
-                                    </TableCell>
-                                </TableRow>
-                            ))}
+                            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-lg" />)}
+                        {comboOffers?.length === 0 && <p className="text-muted-foreground rounded-lg border p-6 text-center">No combo offers yet.</p>}
+                        {comboOffers?.map((comboOffer) => (
+                            <Card key={comboOffer.uuid} size="sm">
+                                <CardContent>
+                                    <div className="flex items-start justify-between gap-2">
+                                        <p className="min-w-0 font-medium wrap-break-word">{comboOffer.name}</p>
+                                        <Badge variant={comboOffer.active ? "default" : "outline"}>{comboOffer.active ? "Active" : "Inactive"}</Badge>
+                                    </div>
+                                    <ComboItemList items={comboOffer.items} />
+                                    <p className="text-sm font-medium">{comboOffer.price.toFixed(2)}</p>
+                                    {renderActions(comboOffer)}
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </div>
 
-                        {comboOffers?.length === 0 && (
-                            <TableRow>
-                                <TableCell colSpan={5} className="text-muted-foreground text-center">
-                                    No combo offers yet.
-                                </TableCell>
-                            </TableRow>
-                        )}
-
-                        {comboOffers?.map((comboOffer) => {
-                            const isPending = pendingUuid === comboOffer.uuid
-                            return (
-                                <TableRow key={comboOffer.uuid}>
-                                    <TableCell className="font-medium">{comboOffer.name}</TableCell>
-                                    <TableCell>
-                                        <ul className="space-y-0.5">
-                                            {comboOffer.items.map((item) => (
-                                                <li key={item.menuItemVariantUuid}>
-                                                    {item.quantity}x {item.menuItemName} ({portionLabel(item.portionType)})
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </TableCell>
-                                    <TableCell>{comboOffer.price.toFixed(2)}</TableCell>
-                                    <TableCell>
-                                        <Badge variant={comboOffer.active ? "default" : "outline"}>
-                                            {comboOffer.active ? "Active" : "Inactive"}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="flex justify-end gap-2">
-                                            {comboOffer.imageUrl && (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    aria-label="Photo"
-                                                    onClick={() => setPreviewImageUrl(comboOffer.imageUrl)}
-                                                >
-                                                    <ImageIcon className="size-4" />
-                                                    <span className="hidden lg:inline">Photo</span>
-                                                </Button>
-                                            )}
-                                            <Button variant="outline" size="sm" aria-label="Edit" onClick={() => openEdit(comboOffer)}>
-                                                <Pencil className="size-4" />
-                                                <span className="hidden lg:inline">Edit</span>
-                                            </Button>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                aria-label={comboOffer.active ? "Deactivate" : "Reactivate"}
-                                                disabled={isPending}
-                                                onClick={() => handleToggleActive(comboOffer)}
-                                            >
-                                                {comboOffer.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                                                <span className="hidden lg:inline">{comboOffer.active ? "Deactivate" : "Reactivate"}</span>
-                                            </Button>
-                                        </div>
-                                    </TableCell>
+                    <div className="hidden rounded-lg border lg:block">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>Items</TableHead>
+                                    <TableHead>Price</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
                                 </TableRow>
-                            )
-                        })}
-                    </TableBody>
-                </Table>
-            </div>
+                            </TableHeader>
+                            <TableBody>
+                                {comboOffers === null &&
+                                    Array.from({ length: 3 }).map((_, i) => (
+                                        <TableRow key={i}>
+                                            <TableCell colSpan={5}>
+                                                <Skeleton className="h-5 w-full" />
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+
+                                {comboOffers?.length === 0 && (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="text-muted-foreground text-center">
+                                            No combo offers yet.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+
+                                {comboOffers?.map((comboOffer) => {
+                                    return (
+                                        <TableRow key={comboOffer.uuid}>
+                                            <TableCell className="font-medium">{comboOffer.name}</TableCell>
+                                            <TableCell>
+                                                <ComboItemList items={comboOffer.items} />
+                                            </TableCell>
+                                            <TableCell>{comboOffer.price.toFixed(2)}</TableCell>
+                                            <TableCell>
+                                                <Badge variant={comboOffer.active ? "default" : "outline"}>
+                                                    {comboOffer.active ? "Active" : "Inactive"}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                {renderActions(comboOffer)}
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                })}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </>
+            )}
 
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogContent className="sm:max-w-lg">
@@ -332,13 +394,14 @@ export default function ComboOffers() {
                             {editingUuid ? "Update this combo offer's details." : "Bundle a few menu items together at a fixed price."}
                         </DialogDescription>
                     </DialogHeader>
-                    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                    <form onSubmit={handleSubmit} className="min-w-0 space-y-4" noValidate>
                         <div className="space-y-2">
                             <Label htmlFor="combo-name">Name</Label>
                             <Input
                                 id="combo-name"
                                 autoFocus
                                 value={form.name}
+                                maxLength={100}
                                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                                 disabled={isSaving}
                                 required
@@ -363,16 +426,14 @@ export default function ComboOffers() {
                                 <ul className="space-y-2">
                                     {form.items.map((item) => (
                                         <li key={item.menuItemVariantUuid} className="flex items-center gap-2">
-                                            <span className="flex-1 text-sm">
+                                            <span className="min-w-0 flex-1 text-sm wrap-break-word">
                                                 {item.menuItemName} ({portionLabel(item.portionType)})
                                             </span>
-                                            <Input
-                                                type="number"
-                                                min={1}
+                                            <QuantityInput
+                                                label={`Quantity of ${item.menuItemName}`}
                                                 value={item.quantity}
-                                                onChange={(e) => setItemQuantity(item.menuItemVariantUuid, Math.max(1, Number(e.target.value)))}
+                                                onChange={(quantity) => setItemQuantity(item.menuItemVariantUuid, quantity)}
                                                 disabled={isSaving}
-                                                className="w-16"
                                             />
                                             <Button
                                                 type="button"
@@ -388,9 +449,9 @@ export default function ComboOffers() {
                                     ))}
                                 </ul>
                             )}
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                                 <Select value={pickerCategoryFilter} onValueChange={handlePickerCategoryChange}>
-                                    <SelectTrigger className="w-36 shrink-0">
+                                    <SelectTrigger className="w-full shrink-0 sm:w-36">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -403,7 +464,7 @@ export default function ComboOffers() {
                                     </SelectContent>
                                 </Select>
                                 <Select value={pickerVariantUuid} onValueChange={setPickerVariantUuid}>
-                                    <SelectTrigger className="min-w-0 flex-1">
+                                    <SelectTrigger className="w-full min-w-0 sm:flex-1">
                                         <SelectValue placeholder="Add an item..." />
                                     </SelectTrigger>
                                     <SelectContent>

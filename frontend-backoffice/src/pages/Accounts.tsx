@@ -6,10 +6,12 @@ import { api } from "@/lib/api"
 import { useAuth } from "@/context/auth-context"
 import type { BackofficeRole } from "@/types/auth"
 import type { BackofficeUser, GeneratePasswordResponse } from "@/types/backoffice-user"
+import LoadError from "@/components/LoadError"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -43,6 +45,7 @@ function generateRandomPassword(length = 12) {
 export default function Accounts() {
     const { auth } = useAuth()
     const [users, setUsers] = useState<BackofficeUser[] | null>(null)
+    const [loadFailed, setLoadFailed] = useState(false)
     const [pendingUuid, setPendingUuid] = useState<string | null>(null)
 
     const [createOpen, setCreateOpen] = useState(false)
@@ -59,12 +62,21 @@ export default function Accounts() {
     }
 
     useEffect(() => {
-        loadUsers().catch((err) => toast.error(errorMessage(err, "Failed to load accounts.")))
+        loadUsers().catch(() => setLoadFailed(true))
     }, [])
+
+    function retryLoad() {
+        setLoadFailed(false)
+        loadUsers().catch(() => setLoadFailed(true))
+    }
 
     async function handleCreate(e: SubmitEvent<HTMLFormElement>) {
         e.preventDefault()
         setCreateError(null)
+        if (!newUsername.trim()) {
+            setCreateError("Enter a username.")
+            return
+        }
         setIsCreating(true)
         try {
             await api.post("/api/backoffice/users", { username: newUsername, password: newPassword, role: newRole })
@@ -120,6 +132,34 @@ export default function Accounts() {
             .catch(() => toast.error("Couldn't copy the password - copy it manually instead."))
     }
 
+    // Shared by the phone cards and the table.
+    function renderActions(user: BackofficeUser) {
+        const isSelf = user.username === auth?.username
+        const isPending = pendingUuid === user.uuid
+        return (
+            <div className="flex justify-end gap-2">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isSelf || isPending}
+                    onClick={() => handleGeneratePassword(user)}
+                >
+                    {isPending ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
+                    Generate password
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isSelf || isPending}
+                    onClick={() => handleToggleActive(user)}
+                >
+                    {user.active ? <UserX className="size-4" /> : <UserCheck className="size-4" />}
+                    {user.active ? "Deactivate" : "Reactivate"}
+                </Button>
+            </div>
+        )
+    }
+
     return (
         <div className="space-y-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -135,77 +175,84 @@ export default function Accounts() {
                 </Button>
             </div>
 
-            <div className="rounded-lg border">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Username</TableHead>
-                            <TableHead>Role</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
+            {users === null && loadFailed ? (
+                <LoadError message="Couldn't load the accounts." onRetry={retryLoad} />
+            ) : (
+                <>
+                    <div className="space-y-3 lg:hidden">
                         {users === null &&
-                            Array.from({ length: 3 }).map((_, i) => (
-                                <TableRow key={i}>
-                                    <TableCell colSpan={4}>
-                                        <Skeleton className="h-5 w-full" />
-                                    </TableCell>
-                                </TableRow>
-                            ))}
+                            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-lg" />)}
+                        {users?.length === 0 && <p className="text-muted-foreground rounded-lg border p-6 text-center">No accounts yet.</p>}
+                        {users?.map((user) => (
+                            <Card key={user.uuid} size="sm">
+                                <CardContent>
+                                    <div className="flex items-start justify-between gap-2">
+                                        <p className="min-w-0 font-medium wrap-break-word">
+                                            {user.username}
+                                            {user.username === auth?.username && <span className="text-muted-foreground ml-2 text-xs">(you)</span>}
+                                        </p>
+                                        <Badge variant={user.active ? "default" : "outline"}>{user.active ? "Active" : "Inactive"}</Badge>
+                                    </div>
+                                    <p className="text-muted-foreground text-sm">{formatRole(user.role)}</p>
+                                    {renderActions(user)}
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </div>
 
-                        {users?.length === 0 && (
-                            <TableRow>
-                                <TableCell colSpan={4} className="text-muted-foreground text-center">
-                                    No accounts yet.
-                                </TableCell>
-                            </TableRow>
-                        )}
-
-                        {users?.map((user) => {
-                            const isSelf = user.username === auth?.username
-                            const isPending = pendingUuid === user.uuid
-                            return (
-                                <TableRow key={user.uuid}>
-                                    <TableCell className="font-medium">
-                                        {user.username}
-                                        {isSelf && <span className="text-muted-foreground ml-2 text-xs">(you)</span>}
-                                    </TableCell>
-                                    <TableCell>{formatRole(user.role)}</TableCell>
-                                    <TableCell>
-                                        <Badge variant={user.active ? "default" : "outline"}>
-                                            {user.active ? "Active" : "Inactive"}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="flex justify-end gap-2">
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={isSelf || isPending}
-                                                onClick={() => handleGeneratePassword(user)}
-                                            >
-                                                {isPending ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
-                                                Generate password
-                                            </Button>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={isSelf || isPending}
-                                                onClick={() => handleToggleActive(user)}
-                                            >
-                                                {user.active ? <UserX className="size-4" /> : <UserCheck className="size-4" />}
-                                                {user.active ? "Deactivate" : "Reactivate"}
-                                            </Button>
-                                        </div>
-                                    </TableCell>
+                    <div className="hidden rounded-lg border lg:block">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Username</TableHead>
+                                    <TableHead>Role</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
                                 </TableRow>
-                            )
-                        })}
-                    </TableBody>
-                </Table>
-            </div>
+                            </TableHeader>
+                            <TableBody>
+                                {users === null &&
+                                    Array.from({ length: 3 }).map((_, i) => (
+                                        <TableRow key={i}>
+                                            <TableCell colSpan={4}>
+                                                <Skeleton className="h-5 w-full" />
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+
+                                {users?.length === 0 && (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="text-muted-foreground text-center">
+                                            No accounts yet.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+
+                                {users?.map((user) => {
+                                    const isSelf = user.username === auth?.username
+                                    return (
+                                        <TableRow key={user.uuid}>
+                                            <TableCell className="font-medium">
+                                                {user.username}
+                                                {isSelf && <span className="text-muted-foreground ml-2 text-xs">(you)</span>}
+                                            </TableCell>
+                                            <TableCell>{formatRole(user.role)}</TableCell>
+                                            <TableCell>
+                                                <Badge variant={user.active ? "default" : "outline"}>
+                                                    {user.active ? "Active" : "Inactive"}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                {renderActions(user)}
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                })}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </>
+            )}
 
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
                 <DialogContent>
@@ -220,6 +267,7 @@ export default function Accounts() {
                                 id="new-username"
                                 autoFocus
                                 value={newUsername}
+                                maxLength={50}
                                 onChange={(e) => setNewUsername(e.target.value)}
                                 disabled={isCreating}
                                 required
@@ -235,6 +283,7 @@ export default function Accounts() {
                                     onChange={(e) => setNewPassword(e.target.value)}
                                     disabled={isCreating}
                                     minLength={6}
+                                    maxLength={72}
                                     required
                                     className="pr-10"
                                 />

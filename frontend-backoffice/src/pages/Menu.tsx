@@ -3,12 +3,15 @@ import { isAxiosError } from "axios"
 import toast from "react-hot-toast"
 import { Eye, EyeOff, Image as ImageIcon, Loader2, Pencil, Plus } from "lucide-react"
 import { api } from "@/lib/api"
+import { parsePrice, PRICE_ERROR } from "@/lib/price"
 import type { ComboOffer } from "@/types/combo-offer"
 import type { Category, CategoryRequest, DeactivateMenuItemResult, MenuItem, MenuItemRequest } from "@/types/menu"
+import LoadError from "@/components/LoadError"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -32,14 +35,20 @@ function errorMessage(err: unknown, fallback: string) {
 // Super Admin screen for the menu: categories and the items under them (see PRD 5.1).
 export default function Menu() {
     const [categories, setCategories] = useState<Category[] | null>(null)
+    const [loadFailed, setLoadFailed] = useState(false)
 
     function loadCategories() {
         return api.get<Category[]>("/api/backoffice/categories").then((res) => setCategories(res.data))
     }
 
     useEffect(() => {
-        loadCategories().catch((err) => toast.error(errorMessage(err, "Failed to load categories.")))
+        loadCategories().catch(() => setLoadFailed(true))
     }, [])
+
+    function retryLoad() {
+        setLoadFailed(false)
+        loadCategories().catch(() => setLoadFailed(true))
+    }
 
     return (
         <div className="space-y-6">
@@ -48,18 +57,22 @@ export default function Menu() {
                 <p className="text-muted-foreground mt-1">Manage menu categories and items.</p>
             </div>
 
-            <Tabs defaultValue="items">
-                <TabsList>
-                    <TabsTrigger value="items">Menu Items</TabsTrigger>
-                    <TabsTrigger value="categories">Categories</TabsTrigger>
-                </TabsList>
-                <TabsContent value="items" className="pt-4">
-                    <MenuItemsTab categories={categories} />
-                </TabsContent>
-                <TabsContent value="categories" className="pt-4">
-                    <CategoriesTab categories={categories} onReload={loadCategories} />
-                </TabsContent>
-            </Tabs>
+            {loadFailed ? (
+                <LoadError message="Couldn't load the menu." onRetry={retryLoad} />
+            ) : (
+                <Tabs defaultValue="items">
+                    <TabsList>
+                        <TabsTrigger value="items">Menu Items</TabsTrigger>
+                        <TabsTrigger value="categories">Categories</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="items" className="pt-4">
+                        <MenuItemsTab categories={categories} />
+                    </TabsContent>
+                    <TabsContent value="categories" className="pt-4">
+                        <CategoriesTab categories={categories} onReload={loadCategories} />
+                    </TabsContent>
+                </Tabs>
+            )}
         </div>
     )
 }
@@ -92,6 +105,10 @@ function CategoriesTab({ categories, onReload }: { categories: Category[] | null
     async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
         e.preventDefault()
         setFormError(null)
+        if (!name.trim()) {
+            setFormError("Enter a category name.")
+            return
+        }
         setIsSaving(true)
         const payload: CategoryRequest = { name, displayOrder }
         try {
@@ -127,6 +144,29 @@ function CategoriesTab({ categories, onReload }: { categories: Category[] | null
         onReload().catch(() => toast.error("Updated, but the list couldn't refresh. Reload the page to see it."))
     }
 
+    // Shared by the phone cards and the table.
+    function renderActions(category: Category) {
+        const isPending = pendingUuid === category.uuid
+        return (
+            <div className="flex justify-end gap-2">
+                <Button variant="outline" size="sm" aria-label="Edit" onClick={() => openEdit(category)}>
+                    <Pencil className="size-4" />
+                    <span className="hidden lg:inline">Edit</span>
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={category.active ? "Deactivate" : "Reactivate"}
+                    disabled={isPending}
+                    onClick={() => handleToggleActive(category)}
+                >
+                    {category.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    <span className="hidden lg:inline">{category.active ? "Deactivate" : "Reactivate"}</span>
+                </Button>
+            </div>
+        )
+    }
+
     return (
         <div className="space-y-4">
             <div className="flex justify-end">
@@ -136,7 +176,25 @@ function CategoriesTab({ categories, onReload }: { categories: Category[] | null
                 </Button>
             </div>
 
-            <div className="rounded-lg border">
+            <div className="space-y-3 lg:hidden">
+                {categories === null &&
+                    Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-lg" />)}
+                {categories?.length === 0 && <p className="text-muted-foreground rounded-lg border p-6 text-center">No categories yet.</p>}
+                {categories?.map((category) => (
+                    <Card key={category.uuid} size="sm">
+                        <CardContent>
+                            <div className="flex items-start justify-between gap-2">
+                                <p className="min-w-0 font-medium wrap-break-word">{category.name}</p>
+                                <Badge variant={category.active ? "default" : "outline"}>{category.active ? "Active" : "Inactive"}</Badge>
+                            </div>
+                            <p className="text-muted-foreground text-sm">Display order: {category.displayOrder}</p>
+                            {renderActions(category)}
+                        </CardContent>
+                    </Card>
+                ))}
+            </div>
+
+            <div className="hidden rounded-lg border lg:block">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -165,7 +223,6 @@ function CategoriesTab({ categories, onReload }: { categories: Category[] | null
                         )}
 
                         {categories?.map((category) => {
-                            const isPending = pendingUuid === category.uuid
                             return (
                                 <TableRow key={category.uuid}>
                                     <TableCell className="font-medium">{category.name}</TableCell>
@@ -176,22 +233,7 @@ function CategoriesTab({ categories, onReload }: { categories: Category[] | null
                                         </Badge>
                                     </TableCell>
                                     <TableCell>
-                                        <div className="flex justify-end gap-2">
-                                            <Button variant="outline" size="sm" aria-label="Edit" onClick={() => openEdit(category)}>
-                                                <Pencil className="size-4" />
-                                                <span className="hidden lg:inline">Edit</span>
-                                            </Button>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                aria-label={category.active ? "Deactivate" : "Reactivate"}
-                                                disabled={isPending}
-                                                onClick={() => handleToggleActive(category)}
-                                            >
-                                                {category.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                                                <span className="hidden lg:inline">{category.active ? "Deactivate" : "Reactivate"}</span>
-                                            </Button>
-                                        </div>
+                                        {renderActions(category)}
                                     </TableCell>
                                 </TableRow>
                             )
@@ -217,6 +259,7 @@ function CategoriesTab({ categories, onReload }: { categories: Category[] | null
                                 id="category-name"
                                 autoFocus
                                 value={name}
+                                maxLength={100}
                                 onChange={(e) => setName(e.target.value)}
                                 disabled={isSaving}
                                 required
@@ -268,19 +311,34 @@ const EMPTY_FORM: MenuItemForm = {
     largePrice: "",
 }
 
+// The price fields to send, or null when one of them isn't a real price.
+function getPrices(form: MenuItemForm) {
+    if (!form.hasMultiplePortions) {
+        const price = parsePrice(form.price)
+        return price === null ? null : { price }
+    }
+    const normalPrice = parsePrice(form.normalPrice)
+    const largePrice = parsePrice(form.largePrice)
+    return normalPrice === null || largePrice === null ? null : { normalPrice, largePrice }
+}
+
 function MenuItemsTab({ categories }: { categories: Category[] | null }) {
     const [items, setItems] = useState<MenuItem[] | null>(null)
+    const [itemsFailed, setItemsFailed] = useState(false)
     const [categoryFilter, setCategoryFilter] = useState("all")
     const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
     const [comboQuestion, setComboQuestion] = useState<{ item: MenuItem; combos: ComboOffer[] } | null>(null)
 
     function loadItems(filter: string) {
         const params = filter === "all" ? {} : { categoryUuid: filter }
-        return api.get<MenuItem[]>("/api/backoffice/menu-items", { params }).then((res) => setItems(res.data))
+        return api.get<MenuItem[]>("/api/backoffice/menu-items", { params }).then((res) => {
+            setItems(res.data)
+            setItemsFailed(false)
+        })
     }
 
     useEffect(() => {
-        loadItems(categoryFilter).catch((err) => toast.error(errorMessage(err, "Failed to load menu items.")))
+        loadItems(categoryFilter).catch(() => setItemsFailed(true))
     }, [categoryFilter])
 
     const [dialogOpen, setDialogOpen] = useState(false)
@@ -343,6 +401,15 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
     async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
         e.preventDefault()
         setFormError(null)
+        if (!form.name.trim()) {
+            setFormError("Enter a name.")
+            return
+        }
+        const prices = getPrices(form)
+        if (!prices) {
+            setFormError(PRICE_ERROR)
+            return
+        }
         // Backend allows a menu item without a photo, but the app requires
         // one - customers browsing the menu need to see what they're ordering.
         if (!form.imageUrl) {
@@ -356,9 +423,7 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
             description: form.description || null,
             imageUrl: form.imageUrl || null,
             hasMultiplePortions: form.hasMultiplePortions,
-            ...(form.hasMultiplePortions
-                ? { normalPrice: Number(form.normalPrice), largePrice: Number(form.largePrice) }
-                : { price: Number(form.price) }),
+            ...prices,
         }
         try {
             if (editingUuid) {
@@ -452,6 +517,35 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
         loadItems(categoryFilter).catch(() => toast.error("Updated, but the list couldn't refresh. Reload the page to see it."))
     }
 
+    // Shared by the phone cards and the table.
+    function renderActions(item: MenuItem) {
+        const isPending = pendingUuid === item.uuid
+        return (
+            <div className="flex justify-end gap-2">
+                {item.imageUrl && (
+                    <Button variant="outline" size="sm" aria-label="Photo" onClick={() => setPreviewImageUrl(item.imageUrl)}>
+                        <ImageIcon className="size-4" />
+                        <span className="hidden lg:inline">Photo</span>
+                    </Button>
+                )}
+                <Button variant="outline" size="sm" aria-label="Edit" onClick={() => openEdit(item)}>
+                    <Pencil className="size-4" />
+                    <span className="hidden lg:inline">Edit</span>
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={item.active ? "Deactivate" : "Reactivate"}
+                    disabled={isPending}
+                    onClick={() => handleToggleClick(item)}
+                >
+                    {item.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    <span className="hidden lg:inline">{item.active ? "Deactivate" : "Reactivate"}</span>
+                </Button>
+            </div>
+        )
+    }
+
     return (
         <div className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -475,77 +569,81 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                 </Button>
             </div>
 
-            <div className="rounded-lg border">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Name</TableHead>
-                            <TableHead>Category</TableHead>
-                            <TableHead>Price</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
+            {itemsFailed ? (
+                <LoadError message="Couldn't load the menu items." onRetry={() => loadItems(categoryFilter).catch(() => toast.error("Still can't load the menu items."))} />
+            ) : (
+                <>
+                    <div className="space-y-3 lg:hidden">
                         {items === null &&
-                            Array.from({ length: 3 }).map((_, i) => (
-                                <TableRow key={i}>
-                                    <TableCell colSpan={5}>
-                                        <Skeleton className="h-5 w-full" />
-                                    </TableCell>
-                                </TableRow>
-                            ))}
+                            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 w-full rounded-lg" />)}
+                        {items?.length === 0 && <p className="text-muted-foreground rounded-lg border p-6 text-center">No menu items yet.</p>}
+                        {items?.map((item) => (
+                            <Card key={item.uuid} size="sm">
+                                <CardContent>
+                                    <div className="flex items-start justify-between gap-2">
+                                        <p className="min-w-0 font-medium wrap-break-word">{item.name}</p>
+                                        <Badge variant={item.active ? "default" : "outline"}>{item.active ? "Active" : "Inactive"}</Badge>
+                                    </div>
+                                    <p className="text-sm">
+                                        <span className="text-muted-foreground">{item.categoryName}</span> &middot; {priceLabel(item)}
+                                    </p>
+                                    {renderActions(item)}
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </div>
 
-                        {items?.length === 0 && (
-                            <TableRow>
-                                <TableCell colSpan={5} className="text-muted-foreground text-center">
-                                    No menu items yet.
-                                </TableCell>
-                            </TableRow>
-                        )}
-
-                        {items?.map((item) => {
-                            const isPending = pendingUuid === item.uuid
-                            return (
-                                <TableRow key={item.uuid}>
-                                    <TableCell className="font-medium">{item.name}</TableCell>
-                                    <TableCell>{item.categoryName}</TableCell>
-                                    <TableCell>{priceLabel(item)}</TableCell>
-                                    <TableCell>
-                                        <Badge variant={item.active ? "default" : "outline"}>
-                                            {item.active ? "Active" : "Inactive"}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell>
-                                        <div className="flex justify-end gap-2">
-                                            {item.imageUrl && (
-                                                <Button variant="outline" size="sm" aria-label="Photo" onClick={() => setPreviewImageUrl(item.imageUrl)}>
-                                                    <ImageIcon className="size-4" />
-                                                    <span className="hidden lg:inline">Photo</span>
-                                                </Button>
-                                            )}
-                                            <Button variant="outline" size="sm" aria-label="Edit" onClick={() => openEdit(item)}>
-                                                <Pencil className="size-4" />
-                                                <span className="hidden lg:inline">Edit</span>
-                                            </Button>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                aria-label={item.active ? "Deactivate" : "Reactivate"}
-                                                disabled={isPending}
-                                                onClick={() => handleToggleClick(item)}
-                                            >
-                                                {item.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                                                <span className="hidden lg:inline">{item.active ? "Deactivate" : "Reactivate"}</span>
-                                            </Button>
-                                        </div>
-                                    </TableCell>
+                    <div className="hidden rounded-lg border lg:block">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>Category</TableHead>
+                                    <TableHead>Price</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
                                 </TableRow>
-                            )
-                        })}
-                    </TableBody>
-                </Table>
-            </div>
+                            </TableHeader>
+                            <TableBody>
+                                {items === null &&
+                                    Array.from({ length: 3 }).map((_, i) => (
+                                        <TableRow key={i}>
+                                            <TableCell colSpan={5}>
+                                                <Skeleton className="h-5 w-full" />
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+
+                                {items?.length === 0 && (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="text-muted-foreground text-center">
+                                            No menu items yet.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+
+                                {items?.map((item) => {
+                                    return (
+                                        <TableRow key={item.uuid}>
+                                            <TableCell className="font-medium">{item.name}</TableCell>
+                                            <TableCell>{item.categoryName}</TableCell>
+                                            <TableCell>{priceLabel(item)}</TableCell>
+                                            <TableCell>
+                                                <Badge variant={item.active ? "default" : "outline"}>
+                                                    {item.active ? "Active" : "Inactive"}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                {renderActions(item)}
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                })}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </>
+            )}
 
             {comboQuestion && (
                 <ComboQuestionDialog {...comboQuestion} onAnswer={answerComboQuestion} onCancel={() => setComboQuestion(null)} />
@@ -585,6 +683,7 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                                 id="item-name"
                                 autoFocus
                                 value={form.name}
+                                maxLength={100}
                                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                                 disabled={isSaving}
                                 required
@@ -595,6 +694,7 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                             <Input
                                 id="item-description"
                                 value={form.description}
+                                maxLength={255}
                                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
                                 disabled={isSaving}
                             />

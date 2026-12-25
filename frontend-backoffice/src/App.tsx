@@ -29,10 +29,10 @@ const router = createBrowserRouter([
                 element: <Layout />,
                 children: [
                     { path: "/", element: <Home /> },
-                    { path: "/orders", element: <Orders /> },
                     {
                         element: <RoleRoute allow={["SUPER_ADMIN"]} />,
                         children: [
+                            { path: "/orders", element: <Orders /> },
                             { path: "/revenue", element: <Revenue /> },
                             { path: "/menu", element: <Menu /> },
                             { path: "/combo-offers", element: <ComboOffers /> },

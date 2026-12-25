@@ -40,6 +40,16 @@ export function onAuthCleared(callback: () => void) {
     return () => window.removeEventListener(AUTH_CLEARED_EVENT, callback)
 }
 
+// Runs when another tab logs in, logs out or gets new tokens.
+export function onAuthChangedInOtherTab(callback: () => void) {
+    // key is null when the whole storage was cleared.
+    const listener = (e: StorageEvent) => {
+        if (e.key === STORAGE_KEY || e.key === null) callback()
+    }
+    window.addEventListener("storage", listener)
+    return () => window.removeEventListener("storage", listener)
+}
+
 // Reads a JWT's exp claim (seconds since epoch) without checking its
 // signature - good enough for a client-side "is this obviously stale"
 // check; the backend still does the real verification on every request.

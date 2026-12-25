@@ -3,8 +3,8 @@ import { isAxiosError } from "axios"
 import toast from "react-hot-toast"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { api } from "@/lib/api"
-import { useAuth } from "@/context/auth-context"
 import { useOrderUpdates } from "@/hooks/use-order-updates"
+import { toLocalPhone } from "@/lib/phone"
 import type { Order, OrderPage, OrderStatus, PaymentStatus } from "@/types/order"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
@@ -14,7 +14,6 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import ComingSoon from "@/pages/ComingSoon"
 
 const PAGE_SIZE = 10
 const MIN_PHONE_DIGITS = 3
@@ -50,14 +49,9 @@ const ORDER_TYPE_LABEL: Record<Order["orderType"], string> = {
     PICKUP: "Pickup",
 }
 
-// /orders is shared by all three roles (see nav-items.tsx), but only Super
-// Admin's screen (#56) is built so far - Kitchen has its own all-in-one
-// dashboard (#40) and never visits this route; Cashier's dashboard (#39)
-// reuses OrderBrowser below instead of this route.
+// Super Admin's view of every order. The Cashier's dashboard reuses
+// OrderBrowser below, and Kitchen has its own dashboard.
 export default function Orders() {
-    const { auth } = useAuth()
-    if (auth?.role !== "SUPER_ADMIN") return <ComingSoon title="Orders" />
-
     return (
         <div className="space-y-6">
             <div>
@@ -70,13 +64,6 @@ export default function Orders() {
 }
 
 type OrderSearch = { orderNumber: string } | { phone: string }
-
-// Keeps the local digits only, so a pasted 077... or +9477... also works.
-function toLocalPhone(text: string) {
-    let digits = text.replace(/\D/g, "")
-    if (digits.length > 9) digits = digits.replace(/^94/, "")
-    return digits.replace(/^0/, "").slice(0, 9)
-}
 
 // The search/Unfinished/Finished order list, shared by Super Admin's
 // read-only view here and the Cashier dashboard's Orders tab. Cashier passes
