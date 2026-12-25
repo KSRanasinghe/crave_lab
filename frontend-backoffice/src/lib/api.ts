@@ -1,5 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios"
-import { clearStoredAuth, getStoredAuth, setStoredAuth } from "@/lib/auth-storage"
+import { clearStoredAuth, getStoredAuth, isAccessTokenExpired, setStoredAuth } from "@/lib/auth-storage"
 import type { LoginResponse } from "@/types/auth"
 
 export const api = axios.create({
@@ -30,6 +30,17 @@ export function refreshAccessToken(refreshToken: string): Promise<LoginResponse>
             })
     }
     return refreshPromise
+}
+
+// A token that still works right now, for the WebSocket login.
+export async function getFreshAccessToken(): Promise<string> {
+    const auth = getStoredAuth()
+    if (!auth) throw new Error("Not logged in")
+    if (!isAccessTokenExpired(auth)) return auth.accessToken
+
+    const refreshed = await refreshAccessToken(auth.refreshToken)
+    setStoredAuth(refreshed)
+    return refreshed.accessToken
 }
 
 api.interceptors.response.use(

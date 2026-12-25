@@ -4,7 +4,8 @@ import toast from "react-hot-toast"
 import { ChevronLeft, ChevronRight, Clock } from "lucide-react"
 import { api } from "@/lib/api"
 import { useAuth } from "@/context/auth-context"
-import type { Order, OrderPage } from "@/types/order"
+import { useOrderUpdates } from "@/hooks/use-order-updates"
+import type { Order, OrderPage, OrderStatus } from "@/types/order"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -23,6 +24,9 @@ const ORDER_TYPE_LABEL: Record<Order["orderType"], string> = {
     PICKUP: "Pickup",
 }
 
+// Everything after cooking, so not Pending or Preparing.
+const COOKED_STATUSES: OrderStatus[] = ["COMPLETED", "OUT_FOR_DELIVERY", "DELIVERED", "READY_FOR_PICKUP", "PICKED_UP"]
+
 function greeting(hour: number) {
     if (hour < 12) return "Good morning"
     if (hour < 18) return "Good afternoon"
@@ -36,6 +40,8 @@ export default function KitchenDashboard() {
     const [now, setNow] = useState(new Date())
     const [queue, setQueue] = useState<Order[] | null>(null)
     const [actingUuid, setActingUuid] = useState<string | null>(null)
+    const [refreshKey, setRefreshKey] = useState(0)
+    const latestLoad = useRef(0)
 
     useEffect(() => {
         const interval = setInterval(() => setNow(new Date()), 1000)
@@ -43,12 +49,22 @@ export default function KitchenDashboard() {
     }, [])
 
     function loadQueue() {
+        // Ignore a slow older answer, so it can't replace a newer one.
+        const load = ++latestLoad.current
         api.get<Order[]>("/api/backoffice/orders/kitchen-queue")
-            .then((res) => setQueue(res.data))
-            .catch((err) => toast.error(errorMessage(err, "Failed to load the kitchen queue.")))
+            .then((res) => {
+                if (load === latestLoad.current) setQueue(res.data)
+            })
+            .catch((err) => toast.error(errorMessage(err, "Failed to load the kitchen queue."), { id: "kitchen-queue" }))
     }
 
     useEffect(loadQueue, [])
+
+    // Live updates for both the queue and the finished list.
+    useOrderUpdates(() => {
+        loadQueue()
+        setRefreshKey((k) => k + 1)
+    })
 
     const pendingCount = queue?.filter((order) => order.status === "PENDING").length ?? 0
     const nextOrder = queue?.[0] ?? null
@@ -132,7 +148,7 @@ export default function KitchenDashboard() {
                     </TabsContent>
 
                     <TabsContent value="finished" className="pt-4">
-                        <FinishedToday />
+                        <FinishedToday refreshKey={refreshKey} />
                     </TabsContent>
                 </Tabs>
             </div>
@@ -237,21 +253,28 @@ function QueueTable({ orders }: { orders: Order[] }) {
     )
 }
 
-// Today's COMPLETED orders - once handed off, the kitchen has nothing left
-// to do with these, so this is a plain paginated, read-only list.
-function FinishedToday() {
+// All of today's cooked orders, even after the Cashier hands them over.
+function FinishedToday({ refreshKey }: { refreshKey: number }) {
     const [page, setPage] = useState(0)
     const [data, setData] = useState<OrderPage | null>(null)
-    const requestedPage = useRef(page)
 
     useEffect(() => {
-        requestedPage.current = page
-        api.get<OrderPage>("/api/backoffice/orders", { params: { status: "COMPLETED", todayOnly: true, page, size: PAGE_SIZE } })
+        // Ignore a slow answer for an older request.
+        let ignore = false
+        api.get<OrderPage>("/api/backoffice/orders", { params: { status: COOKED_STATUSES, todayOnly: true, page, size: PAGE_SIZE } })
             .then((res) => {
-                if (requestedPage.current === page) setData(res.data)
+                if (ignore) return
+                // This page is empty now (a new day started), so go back one page.
+                if (page > 0 && res.data.entries.length === 0) setPage(page - 1)
+                else setData(res.data)
             })
-            .catch((err) => toast.error(errorMessage(err, "Failed to load finished orders.")))
-    }, [page])
+            .catch((err) => {
+                if (!ignore) toast.error(errorMessage(err, "Failed to load finished orders."), { id: "kitchen-finished" })
+            })
+        return () => {
+            ignore = true
+        }
+    }, [page, refreshKey])
 
     const isLoading = data === null || data.page !== page
 
