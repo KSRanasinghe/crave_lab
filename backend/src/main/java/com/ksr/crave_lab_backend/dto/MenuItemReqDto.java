@@ -1,8 +1,10 @@
 package com.ksr.crave_lab_backend.dto;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -23,20 +25,26 @@ public class MenuItemReqDto {
     private UUID categoryUuid;
 
     @NotBlank(message = "Item name is required")
+    @Size(max = 100, message = "Item name can't be longer than 100 characters")
     private String name;
 
+    @Size(max = 255, message = "Description can't be longer than 255 characters")
     private String description;
 
+    @Size(max = 255, message = "Photo link is too long")
     private String imageUrl;
 
     private boolean hasMultiplePortions;
 
-    @DecimalMin(value = "0", message = "Price cannot be negative")
+    @DecimalMin(value = "0.01", message = "Price must be more than 0")
+    @Digits(integer = 8, fraction = 2, message = "Price is too large or has more than 2 decimals")
     private BigDecimal price;
 
-    @DecimalMin(value = "0", message = "Price cannot be negative")
+    @DecimalMin(value = "0.01", message = "Price must be more than 0")
+    @Digits(integer = 8, fraction = 2, message = "Price is too large or has more than 2 decimals")
     private BigDecimal normalPrice;
 
-    @DecimalMin(value = "0", message = "Price cannot be negative")
+    @DecimalMin(value = "0.01", message = "Price must be more than 0")
+    @Digits(integer = 8, fraction = 2, message = "Price is too large or has more than 2 decimals")
     private BigDecimal largePrice;
 }

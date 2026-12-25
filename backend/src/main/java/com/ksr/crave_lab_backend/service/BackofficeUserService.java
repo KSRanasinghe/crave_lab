@@ -9,10 +9,12 @@ import com.ksr.crave_lab_backend.exception.DuplicateUsernameException;
 import com.ksr.crave_lab_backend.exception.ResourceNotFoundException;
 import com.ksr.crave_lab_backend.exception.WrongPasswordException;
 import com.ksr.crave_lab_backend.model.BackofficeUser;
+import com.ksr.crave_lab_backend.model.enums.BackofficeRole;
 import com.ksr.crave_lab_backend.repo.BackofficeUserRepo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.util.List;
@@ -58,12 +60,14 @@ public class BackofficeUserService {
 
     // Deactivating (not deleting) a staff account keeps their history
     // intact (refresh tokens, activity log, past orders) while stopping
-    // them from logging in. A Super Admin can never deactivate themselves,
-    // so there's no way to accidentally lock everyone out.
+    // them from logging in. A Super Admin can never deactivate themselves or
+    // the last other one, so there's no way to lock everyone out.
+    @Transactional
     public BackofficeUserResDto deactivateUser(UUID targetUuid, UUID currentUserUuid) {
         return setActive(targetUuid, currentUserUuid, false);
     }
 
+    @Transactional
     public BackofficeUserResDto reactivateUser(UUID targetUuid, UUID currentUserUuid) {
         return setActive(targetUuid, currentUserUuid, true);
     }
@@ -76,10 +80,15 @@ public class BackofficeUserService {
         BackofficeUser user = backofficeUserRepo.findByUuid(targetUuid)
                 .orElseThrow(() -> new ResourceNotFoundException("Staff user not found"));
 
+        if (!active && user.getRole() == BackofficeRole.SUPER_ADMIN && user.isActive()
+                && backofficeUserRepo.lockActiveSuperAdmins().size() < 2) {
+            throw new CannotModifySelfException("At least one Super Admin must stay active");
+        }
+
         user.setActive(active);
         backofficeUserRepo.save(user);
         if (!active) {
-            backofficeRefreshTokenService.revokeAllForBackofficeUser(user.getUuid());
+            endAllLogins(user);
         }
         activityLogService.log(currentUserUuid, (active ? "Reactivated" : "Deactivated") + " staff user " + user.getUsername());
 
@@ -91,6 +100,7 @@ public class BackofficeUserService {
     // Super Admin can hand it to that staff member - only its hash is kept
     // after this. Mirrors the self-service /me flow but for someone else's
     // account, so it's blocked for your own (use /me for that instead).
+    @Transactional
     public GeneratePasswordResDto generateNewPassword(UUID targetUuid, UUID currentUserUuid) {
         if (targetUuid.equals(currentUserUuid)) {
             throw new CannotModifySelfException("Use your own account settings to change your own password");
@@ -101,8 +111,7 @@ public class BackofficeUserService {
 
         String newPassword = generatePassword();
         user.setPasswordHash(passwordEncoder.encode(newPassword));
-        backofficeUserRepo.save(user);
-        backofficeRefreshTokenService.revokeAllForBackofficeUser(user.getUuid());
+        endAllLogins(user);
         activityLogService.log(currentUserUuid, "Generated a new password for staff user " + user.getUsername());
 
         return GeneratePasswordResDto.builder()
@@ -121,6 +130,7 @@ public class BackofficeUserService {
 
     // A Super Admin changing their own username/password (see PRD 3.2).
     // newUsername is optional - leave it blank to only change the password.
+    @Transactional
     public BackofficeUserResDto updateOwnCredentials(UUID currentUserUuid, UpdateOwnCredentialsReqDto request) {
         BackofficeUser user = backofficeUserRepo.findByUuid(currentUserUuid)
                 .orElseThrow(() -> new ResourceNotFoundException("Staff user not found"));
@@ -138,12 +148,18 @@ public class BackofficeUserService {
         }
 
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
-        backofficeUserRepo.save(user);
         // Log out every device that used the old password.
-        backofficeRefreshTokenService.revokeAllForBackofficeUser(user.getUuid());
+        endAllLogins(user);
         activityLogService.log(currentUserUuid, "Updated own credentials");
 
         return toResDto(user);
+    }
+
+    // Logs the user out on every device right away.
+    private void endAllLogins(BackofficeUser user) {
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        backofficeUserRepo.save(user);
+        backofficeRefreshTokenService.revokeAllForBackofficeUser(user.getUuid());
     }
 
     private BackofficeUserResDto toResDto(BackofficeUser user) {

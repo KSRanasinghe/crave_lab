@@ -1,9 +1,14 @@
 package com.ksr.crave_lab_backend.exception;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
@@ -61,6 +66,26 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidFileUploadException.class)
     public ResponseEntity<ErrorResDto> handleInvalidFileUpload(InvalidFileUploadException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto(ex.getMessage()));
+    }
+
+    // A field broke one of the rules written on the request class.
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResDto> handleInvalidFields(MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getAllErrors().getFirst().getDefaultMessage();
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto(message));
+    }
+
+    // The request couldn't be read, e.g. text where a number should be.
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class})
+    public ResponseEntity<ErrorResDto> handleUnreadableRequest(Exception ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto("Some of the details sent are not valid."));
+    }
+
+    // Two people saved the same thing at once, e.g. the same new phone number.
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResDto> handleDataConflict(DataIntegrityViolationException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResDto("This was saved by someone else just now. Please try again."));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

@@ -13,6 +13,7 @@ public class MenuItemResDto {
     private final UUID uuid;
     private final UUID categoryUuid;
     private final String categoryName;
+    private final boolean categoryActive;
     private final String name;
     private final String description;
     private final String imageUrl;

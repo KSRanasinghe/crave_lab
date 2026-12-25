@@ -55,7 +55,7 @@ public class BackofficeAuthService {
     private BackofficeLoginResDto buildLoginResponse(BackofficeUser user, BackofficeRefreshToken refreshToken) {
         String accessToken = jwtService.generateAccessToken(
                 user.getUuid().toString(),
-                Map.of("type", "STAFF", "role", user.getRole().name())
+                Map.of("type", "STAFF", "role", user.getRole().name(), "tokenVersion", user.getTokenVersion())
         );
 
         return BackofficeLoginResDto.builder()

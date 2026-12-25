@@ -13,4 +13,7 @@ public interface CategoryRepo extends JpaRepository<Category, Long> {
 
     // Used when a request comes in with a category's public uuid.
     Optional<Category> findByUuid(UUID uuid);
+
+    // Used to refuse a second category with the same name.
+    List<Category> findByNameIgnoreCase(String name);
 }

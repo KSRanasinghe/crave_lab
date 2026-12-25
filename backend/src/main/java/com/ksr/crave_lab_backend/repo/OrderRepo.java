@@ -3,9 +3,11 @@ package com.ksr.crave_lab_backend.repo;
 import com.ksr.crave_lab_backend.model.Order;
 import com.ksr.crave_lab_backend.model.enums.OrderStatus;
 import com.ksr.crave_lab_backend.model.enums.OrderType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,6 +21,11 @@ public interface OrderRepo extends JpaRepository<Order, Long> {
 
     // Looks up one order by its public uuid.
     Optional<Order> findByUuid(UUID uuid);
+
+    // Same, but a second change to this order waits until the first one is saved.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.uuid = :uuid")
+    Optional<Order> lockByUuid(@Param("uuid") UUID uuid);
 
     // Order search by any part of the customer's phone number, newest first.
     @Query("SELECT o FROM Order o WHERE o.customer.customerPhone.phone LIKE CONCAT('%', :phone, '%') ORDER BY o.createdAt DESC")

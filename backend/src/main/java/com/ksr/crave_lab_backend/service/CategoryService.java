@@ -2,6 +2,7 @@ package com.ksr.crave_lab_backend.service;
 
 import com.ksr.crave_lab_backend.dto.CategoryReqDto;
 import com.ksr.crave_lab_backend.dto.CategoryResDto;
+import com.ksr.crave_lab_backend.exception.InvalidCatalogOperationException;
 import com.ksr.crave_lab_backend.exception.ResourceNotFoundException;
 import com.ksr.crave_lab_backend.model.Category;
 import com.ksr.crave_lab_backend.repo.CategoryRepo;
@@ -20,8 +21,9 @@ public class CategoryService {
     private final ActivityLogService activityLogService;
 
     public CategoryResDto createCategory(CategoryReqDto request, UUID currentUserUuid) {
+        checkNameIsFree(request.getName().trim(), null);
         Category category = Category.builder()
-                .name(request.getName())
+                .name(request.getName().trim())
                 .displayOrder(request.getDisplayOrder())
                 .build();
         categoryRepo.save(category);
@@ -39,7 +41,8 @@ public class CategoryService {
     public CategoryResDto updateCategory(UUID uuid, CategoryReqDto request, UUID currentUserUuid) {
         Category category = findByUuid(uuid);
 
-        category.setName(request.getName());
+        checkNameIsFree(request.getName().trim(), uuid);
+        category.setName(request.getName().trim());
         category.setDisplayOrder(request.getDisplayOrder());
         categoryRepo.save(category);
         activityLogService.log(currentUserUuid, "Updated category " + category.getName());
@@ -64,6 +67,15 @@ public class CategoryService {
         activityLogService.log(currentUserUuid, (active ? "Reactivated" : "Deactivated") + " category " + category.getName());
 
         return toResDto(category);
+    }
+
+    // ownUuid is the category being edited, or null for a new one.
+    private void checkNameIsFree(String name, UUID ownUuid) {
+        boolean taken = categoryRepo.findByNameIgnoreCase(name).stream()
+                .anyMatch(category -> !category.getUuid().equals(ownUuid));
+        if (taken) {
+            throw new InvalidCatalogOperationException("There is already a category called \"" + name + "\"");
+        }
     }
 
     private Category findByUuid(UUID uuid) {

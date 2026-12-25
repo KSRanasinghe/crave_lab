@@ -4,6 +4,7 @@ import com.ksr.crave_lab_backend.dto.MarkOrderPaidReqDto;
 import com.ksr.crave_lab_backend.dto.OrderItemReqDto;
 import com.ksr.crave_lab_backend.dto.WalkInOrderReqDto;
 import com.ksr.crave_lab_backend.exception.InvalidOrderOperationException;
+import com.ksr.crave_lab_backend.model.Category;
 import com.ksr.crave_lab_backend.model.Customer;
 import com.ksr.crave_lab_backend.model.CustomerPhone;
 import com.ksr.crave_lab_backend.model.MenuItem;
@@ -63,14 +64,14 @@ class OrderServiceLiveUpdateTest {
         order.setStatus(OrderStatus.PENDING);
         payment.setStatus(PaymentStatus.PENDING);
 
-        when(orderRepo.findByUuid(any())).thenReturn(Optional.of(order));
+        when(orderRepo.lockByUuid(any())).thenReturn(Optional.of(order));
         when(paymentRepo.findByOrderId(any())).thenReturn(Optional.of(payment));
         when(customerService.findOrCreateWalkIn(any(), any(), any(), any())).thenReturn(customer);
     }
 
     @Test
     void newOrderSendsSignal() {
-        MenuItem item = MenuItem.builder().name("Kottu").active(true).build();
+        MenuItem item = MenuItem.builder().name("Kottu").active(true).category(Category.builder().active(true).build()).build();
         when(variantRepo.findByUuid(any())).thenReturn(Optional.of(
                 MenuItemVariant.builder().item(item).price(BigDecimal.TEN).build()));
         OrderItemReqDto line = new OrderItemReqDto();

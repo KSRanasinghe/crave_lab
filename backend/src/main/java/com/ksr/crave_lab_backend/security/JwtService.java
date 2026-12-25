@@ -1,9 +1,12 @@
 package com.ksr.crave_lab_backend.security;
 
+import com.ksr.crave_lab_backend.repo.BackofficeUserRepo;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -15,12 +18,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 // Creates and reads short-lived JWT access tokens.
 // Shared by both the customer side and the back office side - the claims
 // passed in (e.g. "role" for staff) are what differ, not this logic itself.
 @Service
+@RequiredArgsConstructor
 public class JwtService {
+
+    private final BackofficeUserRepo backofficeUserRepo;
 
     @Value("${jwt.secret}")
     private String secret;
@@ -51,6 +58,14 @@ public class JwtService {
     public Authentication authenticate(String token) {
         Claims claims = parseClaims(token);
         String role = claims.get("role", String.class);
+
+        // A staff token can outlive the account or its password, so check it still counts.
+        if (role != null) {
+            Integer tokenVersion = claims.get("tokenVersion", Integer.class);
+            if (!backofficeUserRepo.isLoginValid(UUID.fromString(claims.getSubject()), tokenVersion == null ? 0 : tokenVersion)) {
+                throw new DisabledException("This staff login has ended");
+            }
+        }
 
         // Only staff tokens carry a role. A customer token has no role,
         // so it just gets no authorities - they're "logged in" but not staff.

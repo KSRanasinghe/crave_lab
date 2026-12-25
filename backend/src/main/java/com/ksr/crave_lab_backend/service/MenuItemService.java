@@ -207,6 +207,7 @@ public class MenuItemService {
                 .uuid(menuItem.getUuid())
                 .categoryUuid(menuItem.getCategory().getUuid())
                 .categoryName(menuItem.getCategory().getName())
+                .categoryActive(menuItem.getCategory().isActive())
                 .name(menuItem.getName())
                 .description(menuItem.getDescription())
                 .imageUrl(menuItem.getImageUrl())
