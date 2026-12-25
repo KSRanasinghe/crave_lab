@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,7 +29,7 @@ class OrderServiceSearchTest {
     private final OrderService orderService = new OrderService(
             orderRepo, mock(OrderItemRepo.class), mock(OrderComboOfferRepo.class), mock(PaymentRepo.class),
             mock(MenuItemVariantRepo.class), mock(ComboOfferRepo.class), mock(ComboOfferItemRepo.class),
-            mock(CustomerService.class), mock(ActivityLogService.class));
+            mock(CustomerService.class), mock(ActivityLogService.class), mock(ApplicationEventPublisher.class));
 
     @Test
     void orderNumberMustMatchExactly() {

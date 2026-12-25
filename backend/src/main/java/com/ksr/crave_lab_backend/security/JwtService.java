@@ -4,11 +4,16 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 // Creates and reads short-lived JWT access tokens.
@@ -40,6 +45,19 @@ public class JwtService {
                 .expiration(expiry)
                 .signWith(signingKey())
                 .compact();
+    }
+
+    // Turns a valid token into the logged-in user. Used for normal requests and the WebSocket.
+    public Authentication authenticate(String token) {
+        Claims claims = parseClaims(token);
+        String role = claims.get("role", String.class);
+
+        // Only staff tokens carry a role. A customer token has no role,
+        // so it just gets no authorities - they're "logged in" but not staff.
+        List<GrantedAuthority> authorities = role != null
+                ? List.of(new SimpleGrantedAuthority("ROLE_" + role))
+                : List.of();
+        return new UsernamePasswordAuthenticationToken(claims.getSubject(), null, authorities);
     }
 
     // Reads and verifies a token. Throws an exception if the signature is

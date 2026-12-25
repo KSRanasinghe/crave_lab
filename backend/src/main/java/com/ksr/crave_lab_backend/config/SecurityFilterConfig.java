@@ -46,6 +46,8 @@ public class SecurityFilterConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/backoffice/auth/**", "/api/auth/**", "/actuator/health", "/error").permitAll()
+                        // The login token is checked by WebSocketAuthInterceptor instead.
+                        .requestMatchers("/ws").permitAll()
                         .anyRequest().authenticated()
                 )
                 // Without this, an unauthenticated request gets Spring Security's

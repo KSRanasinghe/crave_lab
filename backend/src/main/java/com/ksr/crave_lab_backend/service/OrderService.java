@@ -31,6 +31,7 @@ import com.ksr.crave_lab_backend.repo.OrderRepo;
 import com.ksr.crave_lab_backend.repo.PaymentRepo;
 import com.ksr.crave_lab_backend.util.PaginationUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Sort;
@@ -59,6 +60,7 @@ public class OrderService {
     private final ComboOfferItemRepo comboOfferItemRepo;
     private final CustomerService customerService;
     private final ActivityLogService activityLogService;
+    private final ApplicationEventPublisher events;
 
     // A walk-in order is always Pickup - a customer standing at the counter
     // was never going to be delivered to (see PRD 5.5). Cashier can add
@@ -105,6 +107,7 @@ public class OrderService {
         paymentRepo.save(payment);
 
         activityLogService.log(currentUserUuid, "Placed walk-in order #" + order.getId() + " for " + fullName(customer));
+        events.publishEvent(new OrderLiveUpdates.OrdersChanged());
 
         return toResDto(order);
     }
@@ -241,6 +244,7 @@ public class OrderService {
         paymentRepo.save(payment);
 
         activityLogService.log(currentUserUuid, "Marked order #" + order.getId() + " as paid (" + request.getPaymentMethod() + ")");
+        events.publishEvent(new OrderLiveUpdates.OrdersChanged());
 
         return toResDto(order);
     }
@@ -283,6 +287,7 @@ public class OrderService {
         order.setStatus(newStatus);
         orderRepo.save(order);
         activityLogService.log(currentUserUuid, "Order #" + order.getId() + " set to " + newStatus);
+        events.publishEvent(new OrderLiveUpdates.OrdersChanged());
 
         return toResDto(order);
     }
