@@ -46,9 +46,10 @@ public class OrderController {
     public OrderPageResDto listOrders(
             @RequestParam(required = false) List<OrderStatus> status,
             @RequestParam(defaultValue = "false") boolean todayOnly,
+            @RequestParam(defaultValue = "false") boolean unpaidOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return orderService.listOrders(status, todayOnly, page, size);
+        return orderService.listOrders(status, todayOnly, unpaidOnly, page, size);
     }
 
     @GetMapping("/search")

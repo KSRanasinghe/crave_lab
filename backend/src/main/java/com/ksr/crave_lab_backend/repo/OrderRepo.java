@@ -24,6 +24,10 @@ public interface OrderRepo extends JpaRepository<Order, Long> {
     @Query("SELECT o FROM Order o WHERE o.customer.customerPhone.phone LIKE CONCAT('%', :phone, '%') ORDER BY o.createdAt DESC")
     Page<Order> searchByPhone(@Param("phone") String phone, Pageable pageable);
 
+    // Orders still waiting for payment, oldest first.
+    @Query("SELECT o FROM Payment p JOIN p.order o WHERE p.status = PENDING ORDER BY o.createdAt")
+    Page<Order> findUnpaid(Pageable pageable);
+
     // Kitchen's queue: active orders, oldest first.
     List<Order> findByStatusInOrderByCreatedAtAsc(Collection<OrderStatus> statuses);
 
