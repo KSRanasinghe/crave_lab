@@ -4,6 +4,7 @@ import toast from "react-hot-toast"
 import { Loader2, Plus, Trash2 } from "lucide-react"
 import { api } from "@/lib/api"
 import { useAuth } from "@/context/auth-context"
+import { useOrderUpdates } from "@/hooks/use-order-updates"
 import type { MenuItem, PortionType } from "@/types/menu"
 import type { ComboOffer } from "@/types/combo-offer"
 import type { Order, OrderPage, OrderStatus, PaymentStatus } from "@/types/order"
@@ -17,10 +18,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { OrderBrowser } from "@/pages/Orders"
-
-// How often to re-poll the currently-running order, so a status change made
-// by Kitchen (who the Cashier has no other signal from) shows up on its own.
-const CURRENT_ORDER_POLL_MS = 10_000
 
 // The "currently running order" card only covers getting an order out of the
 // kitchen - once the Cashier hands it off (Ready for pickup/Out for delivery),
@@ -158,19 +155,25 @@ function MarkPaidButtons({ order, onDone }: { order: Order; onDone: () => void }
     )
 }
 
-// The orders still waiting on payment, so the Cashier doesn't have to switch
-// to the Orders tab just to mark one paid. Payment, not order status, decides
-// what belongs here, so it fetches the most recent orders and filters for that.
+// The orders still waiting on payment, oldest first, so the Cashier doesn't
+// have to switch to the Orders tab just to mark one paid.
 function UnpaidOrdersCard({ refreshKey, onPaid }: { refreshKey: number; onPaid: () => void }) {
     const [unpaidOrders, setUnpaidOrders] = useState<Order[] | null>(null)
 
-    function reload() {
-        api.get<OrderPage>("/api/backoffice/orders", { params: { size: 50 } })
-            .then((res) => setUnpaidOrders(res.data.entries.filter((order) => order.paymentStatus === "PENDING")))
-            .catch((err) => toast.error(errorMessage(err, "Failed to load orders awaiting payment.")))
-    }
-
-    useEffect(reload, [refreshKey])
+    useEffect(() => {
+        // Ignore a slow answer for an older request.
+        let ignore = false
+        api.get<OrderPage>("/api/backoffice/orders", { params: { unpaidOnly: true, size: 50 } })
+            .then((res) => {
+                if (!ignore) setUnpaidOrders(res.data.entries)
+            })
+            .catch((err) => {
+                if (!ignore) toast.error(errorMessage(err, "Failed to load orders awaiting payment."), { id: "unpaid-orders" })
+            })
+        return () => {
+            ignore = true
+        }
+    }, [refreshKey])
 
     return (
         <Card>
@@ -194,13 +197,7 @@ function UnpaidOrdersCard({ refreshKey, onPaid }: { refreshKey: number; onPaid: 
                                         <TableCell className="font-medium">#{order.orderNumber}</TableCell>
                                         <TableCell>{order.customerName}</TableCell>
                                         <TableCell className="text-right">
-                                            <MarkPaidButtons
-                                                order={order}
-                                                onDone={() => {
-                                                    reload()
-                                                    onPaid()
-                                                }}
-                                            />
+                                            <MarkPaidButtons order={order} onDone={onPaid} />
                                         </TableCell>
                                     </TableRow>
                                 ))}
@@ -221,6 +218,7 @@ export default function CashierDashboard() {
     const [currentOrder, setCurrentOrder] = useState<Order | null>(null)
     const [currentOrderLoaded, setCurrentOrderLoaded] = useState(false)
     const [unpaidRefreshKey, setUnpaidRefreshKey] = useState(0)
+    const latestLoad = useRef(0)
 
     // The order the Cashier is working through right now: orders are handled
     // FIFO, so it's whichever PENDING/PREPARING/COMPLETED order arrived first -
@@ -229,8 +227,11 @@ export default function CashierDashboard() {
     // (Ready for pickup/Out for delivery) it drops out here and the
     // next-oldest order takes its place.
     function refreshCurrentOrder() {
+        // Ignore a slow older answer, so it can't replace a newer one.
+        const load = ++latestLoad.current
         api.get<OrderPage>("/api/backoffice/orders", { params: { status: CURRENT_ORDER_STATUSES, size: 100 } })
             .then((res) => {
+                if (load !== latestLoad.current) return
                 const oldest = res.data.entries.reduce<Order | null>(
                     (earliest, order) => (!earliest || order.createdAt < earliest.createdAt ? order : earliest),
                     null,
@@ -243,18 +244,15 @@ export default function CashierDashboard() {
             .finally(() => setCurrentOrderLoaded(true))
     }
 
-    // Poll too, not just on our own actions - Kitchen's status changes don't
-    // otherwise reach this screen.
-    useEffect(() => {
-        refreshCurrentOrder()
-        const interval = setInterval(refreshCurrentOrder, CURRENT_ORDER_POLL_MS)
-        return () => clearInterval(interval)
-    }, [])
+    useEffect(refreshCurrentOrder, [])
 
     function refreshDashboard() {
         refreshCurrentOrder()
         setUnpaidRefreshKey((k) => k + 1)
     }
+
+    // Live updates, so Kitchen's changes show up here right away.
+    useOrderUpdates(refreshDashboard)
 
     return (
         <Tabs defaultValue="new-order">
