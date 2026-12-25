@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { isAxiosError } from "axios"
 import toast from "react-hot-toast"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { api } from "@/lib/api"
 import { useAuth } from "@/context/auth-context"
+import { useOrderUpdates } from "@/hooks/use-order-updates"
 import type { Order, OrderPage, OrderStatus, PaymentStatus } from "@/types/order"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
@@ -82,11 +83,10 @@ function toLocalPhone(text: string) {
 // renderActions for its mark-paid/status buttons; Super Admin leaves it out,
 // since changing an order isn't their job (see PRD 5.1).
 export function OrderBrowser({ renderActions }: { renderActions?: (order: Order, onDone: () => void) => ReactNode }) {
-    // Bumped after a Cashier action (mark-paid, status change) to refetch
-    // whichever list is on screen - Super Admin never changes this, since it
-    // passes no renderActions.
+    // Bumped to load the lists again, after an action here or a live update.
     const [refreshKey, setRefreshKey] = useState(0)
     const reload = () => setRefreshKey((k) => k + 1)
+    useOrderUpdates(reload)
 
     // Only one of these is filled at a time.
     const [orderNumber, setOrderNumber] = useState("")
@@ -116,7 +116,7 @@ export function OrderBrowser({ renderActions }: { renderActions?: (order: Order,
                 if (!ignore) setSearchData(res.data)
             })
             .catch((err) => {
-                if (!ignore) toast.error(errorMessage(err, "Failed to search orders."))
+                if (!ignore) toast.error(errorMessage(err, "Failed to search orders."), { id: "search-orders" })
             })
         return () => {
             ignore = true
@@ -125,28 +125,39 @@ export function OrderBrowser({ renderActions }: { renderActions?: (order: Order,
 
     const [unfinishedPage, setUnfinishedPage] = useState(0)
     const [unfinishedData, setUnfinishedData] = useState<OrderPage | null>(null)
-    const requestedUnfinishedPage = useRef(unfinishedPage)
 
     useEffect(() => {
-        requestedUnfinishedPage.current = unfinishedPage
+        let ignore = false
         api.get<OrderPage>("/api/backoffice/orders", { params: { status: UNFINISHED_STATUSES, page: unfinishedPage, size: PAGE_SIZE } })
             .then((res) => {
-                if (requestedUnfinishedPage.current === unfinishedPage) setUnfinishedData(res.data)
+                if (ignore) return
+                // This page is empty now, so go back one page.
+                if (unfinishedPage > 0 && res.data.entries.length === 0) setUnfinishedPage(unfinishedPage - 1)
+                else setUnfinishedData(res.data)
             })
-            .catch((err) => toast.error(errorMessage(err, "Failed to load unfinished orders.")))
+            .catch((err) => {
+                if (!ignore) toast.error(errorMessage(err, "Failed to load unfinished orders."), { id: "unfinished-orders" })
+            })
+        return () => {
+            ignore = true
+        }
     }, [unfinishedPage, refreshKey])
 
     const [finishedPage, setFinishedPage] = useState(0)
     const [finishedData, setFinishedData] = useState<OrderPage | null>(null)
-    const requestedFinishedPage = useRef(finishedPage)
 
     useEffect(() => {
-        requestedFinishedPage.current = finishedPage
+        let ignore = false
         api.get<OrderPage>("/api/backoffice/orders", { params: { status: FINISHED_STATUSES, page: finishedPage, size: PAGE_SIZE } })
             .then((res) => {
-                if (requestedFinishedPage.current === finishedPage) setFinishedData(res.data)
+                if (!ignore) setFinishedData(res.data)
             })
-            .catch((err) => toast.error(errorMessage(err, "Failed to load finished orders.")))
+            .catch((err) => {
+                if (!ignore) toast.error(errorMessage(err, "Failed to load finished orders."), { id: "finished-orders" })
+            })
+        return () => {
+            ignore = true
+        }
     }, [finishedPage, refreshKey])
 
     return (
