@@ -162,8 +162,12 @@ public class OrderService {
         return comboOffer.getPrice().multiply(BigDecimal.valueOf(comboReq.getQuantity()));
     }
 
-    // Lists orders. statuses and todayOnly are both optional filters.
-    public OrderPageResDto listOrders(List<OrderStatus> statuses, boolean todayOnly, int page, int size) {
+    // Lists orders. All filters are optional, and unpaidOnly is used on its own.
+    public OrderPageResDto listOrders(List<OrderStatus> statuses, boolean todayOnly, boolean unpaidOnly, int page, int size) {
+        // Needs payment: oldest first.
+        if (unpaidOnly) return toPageResDto(orderRepo.findUnpaid(PaginationUtil.of(page, size)));
+
+        // Everything else: newest first.
         var pageable = PaginationUtil.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         boolean hasStatuses = statuses != null && !statuses.isEmpty();
 
