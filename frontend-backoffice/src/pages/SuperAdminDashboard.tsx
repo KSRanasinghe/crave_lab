@@ -5,12 +5,11 @@ import { Link } from "react-router"
 import { ChevronRight } from "lucide-react"
 import { api } from "@/lib/api"
 import { useAuth } from "@/context/auth-context"
+import { useOrderUpdates } from "@/hooks/use-order-updates"
 import type { OrderPage } from "@/types/order"
 import type { RevenueReport } from "@/types/revenue"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-
-const REFRESH_MS = 60_000
 
 type Snapshot = { revenue: number; paidOrders: number; todayOrders: number; inProgress: number }
 
@@ -46,30 +45,30 @@ export default function SuperAdminDashboard() {
     const { auth } = useAuth()
     const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
     const [isLoading, setIsLoading] = useState(true)
+    const [refreshKey, setRefreshKey] = useState(0)
     const now = new Date()
 
+    // Load the numbers again whenever an order changes.
+    useOrderUpdates(() => setRefreshKey((k) => k + 1))
+
     useEffect(() => {
+        // Ignore a slow answer for an older request.
         let ignore = false
-        function refresh() {
-            loadSnapshot()
-                .then((data) => {
-                    if (!ignore) setSnapshot(data)
-                })
-                .catch((err) => {
-                    // A fixed id keeps repeated failures to one message.
-                    if (!ignore) toast.error(errorMessage(err, "Failed to load today's numbers."), { id: "dashboard" })
-                })
-                .finally(() => {
-                    if (!ignore) setIsLoading(false)
-                })
-        }
-        refresh()
-        const interval = setInterval(refresh, REFRESH_MS)
+        loadSnapshot()
+            .then((data) => {
+                if (!ignore) setSnapshot(data)
+            })
+            .catch((err) => {
+                // A fixed id keeps repeated failures to one message.
+                if (!ignore) toast.error(errorMessage(err, "Failed to load today's numbers."), { id: "dashboard" })
+            })
+            .finally(() => {
+                if (!ignore) setIsLoading(false)
+            })
         return () => {
             ignore = true
-            clearInterval(interval)
         }
-    }, [])
+    }, [refreshKey])
 
     const cards = [
         {
