@@ -6,8 +6,8 @@ import com.ksr.crave_lab_backend.dto.GeneratePasswordResDto;
 import com.ksr.crave_lab_backend.dto.UpdateOwnCredentialsReqDto;
 import com.ksr.crave_lab_backend.exception.CannotModifySelfException;
 import com.ksr.crave_lab_backend.exception.DuplicateUsernameException;
-import com.ksr.crave_lab_backend.exception.InvalidCredentialsException;
 import com.ksr.crave_lab_backend.exception.ResourceNotFoundException;
+import com.ksr.crave_lab_backend.exception.WrongPasswordException;
 import com.ksr.crave_lab_backend.model.BackofficeUser;
 import com.ksr.crave_lab_backend.repo.BackofficeUserRepo;
 import lombok.RequiredArgsConstructor;
@@ -126,7 +126,7 @@ public class BackofficeUserService {
                 .orElseThrow(() -> new ResourceNotFoundException("Staff user not found"));
 
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
-            throw new InvalidCredentialsException();
+            throw new WrongPasswordException();
         }
 
         if (request.getNewUsername() != null && !request.getNewUsername().isBlank()
@@ -139,6 +139,8 @@ public class BackofficeUserService {
 
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         backofficeUserRepo.save(user);
+        // Log out every device that used the old password.
+        backofficeRefreshTokenService.revokeAllForBackofficeUser(user.getUuid());
         activityLogService.log(currentUserUuid, "Updated own credentials");
 
         return toResDto(user);
