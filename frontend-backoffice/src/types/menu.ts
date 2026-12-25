@@ -28,6 +28,7 @@ export type MenuItem = {
     uuid: string
     categoryUuid: string
     categoryName: string
+    categoryActive: boolean
     name: string
     description: string | null
     imageUrl: string | null

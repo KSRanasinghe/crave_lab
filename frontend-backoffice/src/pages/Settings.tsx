@@ -6,6 +6,7 @@ import { api } from "@/lib/api"
 import { useAuth } from "@/context/auth-context"
 import type { UpdateOwnCredentialsRequest } from "@/types/backoffice-user"
 import type { RestaurantSettings, UpdateRestaurantSettingsRequest } from "@/types/restaurant-settings"
+import LoadError from "@/components/LoadError"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -29,19 +30,26 @@ export default function SettingsPage() {
     const [openTime, setOpenTime] = useState("")
     const [closeTime, setCloseTime] = useState("")
     const [isSaving, setIsSaving] = useState(false)
+    const [loadFailed, setLoadFailed] = useState(false)
+
+    function loadSettings() {
+        return api.get<RestaurantSettings>("/api/backoffice/settings").then(({ data }) => {
+            setSettings(data)
+            setDeliveryFee(String(data.deliveryFee))
+            setMinDeliveryOrderValue(String(data.minDeliveryOrderValue))
+            setOpenTime(toTimeInputValue(data.openTime))
+            setCloseTime(toTimeInputValue(data.closeTime))
+        })
+    }
 
     useEffect(() => {
-        api
-            .get<RestaurantSettings>("/api/backoffice/settings")
-            .then(({ data }) => {
-                setSettings(data)
-                setDeliveryFee(String(data.deliveryFee))
-                setMinDeliveryOrderValue(String(data.minDeliveryOrderValue))
-                setOpenTime(toTimeInputValue(data.openTime))
-                setCloseTime(toTimeInputValue(data.closeTime))
-            })
-            .catch((err) => toast.error(errorMessage(err, "Failed to load settings.")))
+        loadSettings().catch(() => setLoadFailed(true))
     }, [])
+
+    function retryLoad() {
+        setLoadFailed(false)
+        loadSettings().catch(() => setLoadFailed(true))
+    }
 
     async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
         e.preventDefault()
@@ -78,7 +86,11 @@ export default function SettingsPage() {
                     <p className="text-muted-foreground mt-1">Restaurant hours, ordering rules and your account.</p>
                 </div>
                 <div className="grid items-start gap-6 lg:grid-cols-2">
-                    <Skeleton className="h-80 w-full" />
+                    {loadFailed ? (
+                        <LoadError message="Couldn't load the restaurant settings." onRetry={retryLoad} />
+                    ) : (
+                        <Skeleton className="h-80 w-full" />
+                    )}
                     <MyAccountCard />
                 </div>
             </div>
@@ -215,6 +227,7 @@ function MyAccountCard() {
                                 id="my-username"
                                 autoComplete="username"
                                 value={username}
+                                maxLength={50}
                                 onChange={(e) => setUsername(e.target.value)}
                                 disabled={isSaving}
                                 required
@@ -241,6 +254,7 @@ function MyAccountCard() {
                                 type="password"
                                 autoComplete="new-password"
                                 minLength={6}
+                                maxLength={72}
                                 value={newPassword}
                                 onChange={(e) => setNewPassword(e.target.value)}
                                 disabled={isSaving}
