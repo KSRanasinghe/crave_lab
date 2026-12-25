@@ -288,6 +288,7 @@ export default function CashierDashboard() {
                                         {currentOrder.items.map((item, i) => (
                                             <li key={`item-${i}`}>
                                                 {item.quantity}x {item.menuItemName}
+                                                {item.portionType === "LARGE" && " (Large)"}
                                             </li>
                                         ))}
                                         {currentOrder.comboOffers.map((combo, i) => (
