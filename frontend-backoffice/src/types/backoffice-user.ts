@@ -13,3 +13,10 @@ export type GeneratePasswordResponse = {
     username: string
     newPassword: string
 }
+
+// Mirrors backend/.../dto/UpdateOwnCredentialsReqDto.java
+export type UpdateOwnCredentialsRequest = {
+    currentPassword: string
+    newPassword: string
+    newUsername: string
+}
