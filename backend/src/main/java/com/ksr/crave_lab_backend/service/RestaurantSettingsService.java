@@ -8,12 +8,10 @@ import com.ksr.crave_lab_backend.repo.RestaurantSettingsRepo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 // Restaurant-wide settings, managed only by Super Admin (see PRD 5.1, 7).
-// Only one row ever exists - it's created automatically the first time
-// it's needed, instead of requiring a separate setup step.
+// Only one row ever exists - RestaurantSettingsSeeder creates it at startup.
 @Service
 @RequiredArgsConstructor
 public class RestaurantSettingsService {
@@ -22,7 +20,7 @@ public class RestaurantSettingsService {
     private final ActivityLogService activityLogService;
 
     public RestaurantSettingsResDto getSettings() {
-        return toResDto(getOrCreateSettings());
+        return toResDto(findSettings());
     }
 
     public RestaurantSettingsResDto updateSettings(UpdateRestaurantSettingsReqDto request, UUID currentUserUuid) {
@@ -31,7 +29,7 @@ public class RestaurantSettingsService {
             throw new InvalidDateRangeException("Closing time must be after opening time");
         }
 
-        RestaurantSettings settings = getOrCreateSettings();
+        RestaurantSettings settings = findSettings();
 
         settings.setDeliveryFee(request.getDeliveryFee());
         settings.setMinDeliveryOrderValue(request.getMinDeliveryOrderValue());
@@ -43,17 +41,9 @@ public class RestaurantSettingsService {
         return toResDto(settings);
     }
 
-    private RestaurantSettings getOrCreateSettings() {
-        return restaurantSettingsRepo.findAll().stream()
-                .findFirst()
-                .orElseGet(() -> restaurantSettingsRepo.save(defaultSettings()));
-    }
-
-    private RestaurantSettings defaultSettings() {
-        return RestaurantSettings.builder()
-                .deliveryFee(BigDecimal.ZERO)
-                .minDeliveryOrderValue(BigDecimal.ZERO)
-                .build();
+    private RestaurantSettings findSettings() {
+        return restaurantSettingsRepo.findFirstByOrderById()
+                .orElseThrow(() -> new IllegalStateException("Restaurant settings are missing"));
     }
 
     private RestaurantSettingsResDto toResDto(RestaurantSettings settings) {
