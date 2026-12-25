@@ -1,8 +1,12 @@
-// Placeholder home page - real dashboard pages are added in later feature branches
+import { useAuth } from "@/context/auth-context"
+import KitchenDashboard from "./KitchenDashboard"
+import CashierDashboard from "./CashierDashboard"
+import SuperAdminDashboard from "./SuperAdminDashboard"
+
+// Dashboard landing page - each role has its own.
 export default function Home() {
-  return (
-    <div className="flex min-h-screen items-center justify-center">
-      <h1 className="text-2xl font-semibold">Crave Lab - Back Office</h1>
-    </div>
-  )
+    const { auth } = useAuth()
+    if (auth?.role === "KITCHEN") return <KitchenDashboard />
+    if (auth?.role === "CASHIER") return <CashierDashboard />
+    return <SuperAdminDashboard />
 }

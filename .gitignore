@@ -1,6 +1,7 @@
 # Planning docs (not part of the codebase) - README files are still tracked
 PRD.md
 agent.md
+crave_lab_restaurant_er_diagram_interactive_viewer.html
 
 # OS
 .DS_Store
@@ -15,6 +16,7 @@ Thumbs.db
 .env
 .env.local
 *.env
+application-local.yml
 
 # --- Backend (Maven / Spring Boot) ---
 backend/target/
