@@ -7,6 +7,7 @@ import com.ksr.crave_lab_backend.exception.ResourceNotFoundException;
 import com.ksr.crave_lab_backend.model.Category;
 import com.ksr.crave_lab_backend.repo.CategoryRepo;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -33,7 +34,7 @@ public class CategoryService {
     }
 
     public List<CategoryResDto> listCategories() {
-        return categoryRepo.findAll().stream()
+        return categoryRepo.findAll(Sort.by("displayOrder", "id")).stream()
                 .map(this::toResDto)
                 .toList();
     }

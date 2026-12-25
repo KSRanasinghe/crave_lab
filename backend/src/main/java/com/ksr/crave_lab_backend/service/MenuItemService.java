@@ -17,6 +17,7 @@ import com.ksr.crave_lab_backend.repo.ComboOfferItemRepo;
 import com.ksr.crave_lab_backend.repo.MenuItemRepo;
 import com.ksr.crave_lab_backend.repo.MenuItemVariantRepo;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,12 +58,14 @@ public class MenuItemService {
     }
 
     public List<MenuItemResDto> listMenuItems(UUID categoryUuid) {
+        // Category order first, then the order the items were added.
+        Sort sort = Sort.by("category.displayOrder", "category.id", "id");
         List<MenuItem> menuItems = categoryUuid == null
-                ? menuItemRepo.findAll()
-                : menuItemRepo.findByCategoryId(findCategoryByUuid(categoryUuid).getId());
+                ? menuItemRepo.findAll(sort)
+                : menuItemRepo.findByCategoryId(findCategoryByUuid(categoryUuid).getId(), sort);
 
         return menuItems.stream()
-                .map(menuItem -> toResDto(menuItem, menuItemVariantRepo.findByItemId(menuItem.getId())))
+                .map(menuItem -> toResDto(menuItem, menuItemVariantRepo.findByItemIdOrderById(menuItem.getId())))
                 .toList();
     }
 
@@ -74,7 +77,7 @@ public class MenuItemService {
         validatePrices(request);
         MenuItem menuItem = findByUuid(uuid);
         Category category = findCategoryByUuid(request.getCategoryUuid());
-        List<MenuItemVariant> variants = menuItemVariantRepo.findByItemId(menuItem.getId());
+        List<MenuItemVariant> variants = menuItemVariantRepo.findByItemIdOrderById(menuItem.getId());
 
         menuItem.setCategory(category);
         menuItem.setName(request.getName());
@@ -111,7 +114,7 @@ public class MenuItemService {
         }
 
         return DeactivateMenuItemResDto.builder()
-                .item(toResDto(menuItem, menuItemVariantRepo.findByItemId(menuItem.getId())))
+                .item(toResDto(menuItem, menuItemVariantRepo.findByItemIdOrderById(menuItem.getId())))
                 .deactivatedComboOfferCount(affectedComboOffers.size())
                 .build();
     }
@@ -122,7 +125,7 @@ public class MenuItemService {
         menuItemRepo.save(menuItem);
         activityLogService.log(currentUserUuid, "Reactivated menu item " + menuItem.getName());
 
-        return toResDto(menuItem, menuItemVariantRepo.findByItemId(menuItem.getId()));
+        return toResDto(menuItem, menuItemVariantRepo.findByItemIdOrderById(menuItem.getId()));
     }
 
     private void validatePrices(MenuItemReqDto request) {

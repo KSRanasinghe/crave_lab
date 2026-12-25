@@ -13,6 +13,7 @@ import com.ksr.crave_lab_backend.repo.ComboOfferItemRepo;
 import com.ksr.crave_lab_backend.repo.ComboOfferRepo;
 import com.ksr.crave_lab_backend.repo.MenuItemVariantRepo;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,7 +48,7 @@ public class ComboOfferService {
     }
 
     public List<ComboOfferResDto> listComboOffers() {
-        return comboOfferRepo.findAll().stream()
+        return comboOfferRepo.findAll(Sort.by("id")).stream()
                 .map(comboOffer -> toResDto(comboOffer, comboOfferItemRepo.findByComboOfferId(comboOffer.getId())))
                 .toList();
     }
