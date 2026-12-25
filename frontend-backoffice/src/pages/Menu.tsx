@@ -3,6 +3,7 @@ import { isAxiosError } from "axios"
 import toast from "react-hot-toast"
 import { Eye, EyeOff, Image as ImageIcon, Loader2, Pencil, Plus } from "lucide-react"
 import { api } from "@/lib/api"
+import type { ComboOffer } from "@/types/combo-offer"
 import type { Category, CategoryRequest, DeactivateMenuItemResult, MenuItem, MenuItemRequest } from "@/types/menu"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -271,6 +272,7 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
     const [items, setItems] = useState<MenuItem[] | null>(null)
     const [categoryFilter, setCategoryFilter] = useState("all")
     const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null)
+    const [comboQuestion, setComboQuestion] = useState<{ item: MenuItem; combos: ComboOffer[] } | null>(null)
 
     function loadItems(filter: string) {
         const params = filter === "all" ? {} : { categoryUuid: filter }
@@ -376,7 +378,44 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
         loadItems(categoryFilter).catch(() => toast.error("Saved, but the list couldn't refresh. Reload the page to see it."))
     }
 
-    async function handleToggleActive(item: MenuItem) {
+    // Ask first when combo offers use this item.
+    async function handleToggleClick(item: MenuItem) {
+        setPendingUuid(item.uuid)
+        try {
+            const [comboRes, itemRes] = await Promise.all([
+                api.get<ComboOffer[]>("/api/backoffice/combo-offers"),
+                api.get<MenuItem[]>("/api/backoffice/menu-items"),
+            ])
+            const itemVariants = item.variants.map((v) => v.uuid)
+            // A combo can't be turned on while another of its items is off.
+            const otherOffVariants = itemRes.data
+                .filter((other) => !other.active && other.uuid !== item.uuid)
+                .flatMap((other) => other.variants.map((v) => v.uuid))
+            const combos = comboRes.data.filter(
+                (combo) =>
+                    combo.active === item.active &&
+                    combo.items.some((i) => itemVariants.includes(i.menuItemVariantUuid)) &&
+                    (item.active || !combo.items.some((i) => otherOffVariants.includes(i.menuItemVariantUuid))),
+            )
+            if (combos.length > 0) {
+                setComboQuestion({ item, combos })
+                return
+            }
+        } catch (err) {
+            toast.error(errorMessage(err, "Something went wrong. Please try again."))
+            return
+        } finally {
+            setPendingUuid(null)
+        }
+        await handleToggleActive(item)
+    }
+
+    function answerComboQuestion(item: MenuItem, combosToReactivate: ComboOffer[] = []) {
+        setComboQuestion(null)
+        handleToggleActive(item, combosToReactivate)
+    }
+
+    async function handleToggleActive(item: MenuItem, combosToReactivate: ComboOffer[] = []) {
         setPendingUuid(item.uuid)
         try {
             if (item.active) {
@@ -389,7 +428,19 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                 )
             } else {
                 await api.patch(`/api/backoffice/menu-items/${item.uuid}/reactivate`)
-                toast.success(`"${item.name}" reactivated.`)
+                const results = await Promise.allSettled(
+                    combosToReactivate.map((combo) => api.patch(`/api/backoffice/combo-offers/${combo.uuid}/reactivate`)),
+                )
+                if (results.some((r) => r.status === "rejected")) {
+                    toast.error(`"${item.name}" reactivated, but not all its combo offers. Check the Combo Offers page.`)
+                } else {
+                    const count = combosToReactivate.length
+                    toast.success(
+                        count > 0
+                            ? `"${item.name}" and ${count} combo offer${count === 1 ? "" : "s"} reactivated.`
+                            : `"${item.name}" reactivated.`,
+                    )
+                }
             }
         } catch (err) {
             toast.error(errorMessage(err, "Something went wrong. Please try again."))
@@ -482,7 +533,7 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                                                 size="sm"
                                                 aria-label={item.active ? "Deactivate" : "Reactivate"}
                                                 disabled={isPending}
-                                                onClick={() => handleToggleActive(item)}
+                                                onClick={() => handleToggleClick(item)}
                                             >
                                                 {item.active ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                                 <span className="hidden lg:inline">{item.active ? "Deactivate" : "Reactivate"}</span>
@@ -495,6 +546,10 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                     </TableBody>
                 </Table>
             </div>
+
+            {comboQuestion && (
+                <ComboQuestionDialog {...comboQuestion} onAnswer={answerComboQuestion} onCancel={() => setComboQuestion(null)} />
+            )}
 
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogContent>
@@ -646,5 +701,54 @@ function MenuItemsTab({ categories }: { categories: Category[] | null }) {
                 </DialogContent>
             </Dialog>
         </div>
+    )
+}
+
+type ComboQuestionDialogProps = {
+    item: MenuItem
+    combos: ComboOffer[]
+    onAnswer: (item: MenuItem, combosToReactivate?: ComboOffer[]) => void
+    onCancel: () => void
+}
+
+function ComboQuestionDialog({ item, combos, onAnswer, onCancel }: ComboQuestionDialogProps) {
+    const one = combos.length === 1
+    const countLabel = `${combos.length} combo offer${one ? "" : "s"}`
+    const names = combos.map((combo) => combo.name).join(", ")
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onCancel()}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>
+                        {item.active ? "Deactivate" : "Reactivate"} "{item.name}"?
+                    </DialogTitle>
+                    <DialogDescription>
+                        {item.active
+                            ? `This will also deactivate ${countLabel}: ${names}.`
+                            : `${countLabel} using it ${one ? "is" : "are"} also inactive: ${names}. Reactivate ${one ? "it" : "them"} too?`}
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    {item.active ? (
+                        <>
+                            <Button variant="outline" onClick={onCancel}>
+                                Cancel
+                            </Button>
+                            <Button variant="destructive" onClick={() => onAnswer(item)}>
+                                Deactivate
+                            </Button>
+                        </>
+                    ) : (
+                        <>
+                            <Button variant="outline" onClick={() => onAnswer(item)}>
+                                No, only the item
+                            </Button>
+                            <Button onClick={() => onAnswer(item, combos)}>Yes, reactivate {one ? "both" : "all"}</Button>
+                        </>
+                    )}
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     )
 }
