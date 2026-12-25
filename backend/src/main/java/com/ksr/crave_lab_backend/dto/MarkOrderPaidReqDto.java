@@ -9,6 +9,6 @@ import lombok.Setter;
 @Setter
 public class MarkOrderPaidReqDto {
 
-    @NotNull
+    @NotNull(message = "Payment method is required")
     private PaymentMethod paymentMethod;
 }

@@ -96,6 +96,11 @@ public class ComboOfferService {
     }
 
     private List<ComboOfferItem> buildItems(ComboOffer comboOffer, List<ComboOfferItemReqDto> itemRequests) {
+        long differentItems = itemRequests.stream().map(ComboOfferItemReqDto::getMenuItemVariantUuid).distinct().count();
+        if (differentItems < itemRequests.size()) {
+            throw new InvalidCatalogOperationException("Add each item only once and change its quantity instead");
+        }
+
         return itemRequests.stream().map(itemRequest -> {
             MenuItemVariant variant = menuItemVariantRepo.findByUuid(itemRequest.getMenuItemVariantUuid())
                     .orElseThrow(() -> new ResourceNotFoundException("Menu item variant not found"));

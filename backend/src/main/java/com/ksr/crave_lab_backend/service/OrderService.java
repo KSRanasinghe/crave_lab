@@ -97,6 +97,11 @@ public class OrderService {
             total = total.add(addComboOffer(order, comboReq));
         }
 
+        // A price changed after the screen loaded, so let the Cashier check the new total first.
+        if (request.getExpectedTotal() != null && request.getExpectedTotal().compareTo(total) != 0) {
+            throw new InvalidOrderOperationException("Prices have changed. Please check the new total.");
+        }
+
         order.setTotalAmount(total);
         orderRepo.save(order);
 
@@ -116,7 +121,7 @@ public class OrderService {
     private BigDecimal addStandaloneItem(Order order, OrderItemReqDto itemReq) {
         MenuItemVariant variant = menuItemVariantRepo.findByUuid(itemReq.getMenuItemVariantUuid())
                 .orElseThrow(() -> new ResourceNotFoundException("Menu item not found"));
-        if (!variant.getItem().isActive()) {
+        if (!variant.getItem().isActive() || !variant.getItem().getCategory().isActive()) {
             throw new InvalidOrderOperationException("\"" + variant.getItem().getName() + "\" is not available right now");
         }
 
@@ -163,12 +168,13 @@ public class OrderService {
     }
 
     // Lists orders. All filters are optional, and unpaidOnly is used on its own.
-    public OrderPageResDto listOrders(List<OrderStatus> statuses, boolean todayOnly, boolean unpaidOnly, int page, int size) {
+    public OrderPageResDto listOrders(List<OrderStatus> statuses, boolean todayOnly, boolean unpaidOnly, boolean oldestFirst,
+                                      int page, int size) {
         // Needs payment: oldest first.
         if (unpaidOnly) return toPageResDto(orderRepo.findUnpaid(PaginationUtil.of(page, size)));
 
-        // Everything else: newest first.
-        var pageable = PaginationUtil.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        // Everything else: newest first, unless asked for the oldest.
+        var pageable = PaginationUtil.of(page, size, Sort.by(oldestFirst ? Sort.Direction.ASC : Sort.Direction.DESC, "createdAt"));
         boolean hasStatuses = statuses != null && !statuses.isEmpty();
 
         Page<Order> result;
@@ -230,12 +236,13 @@ public class OrderService {
                 .build();
     }
 
+    @Transactional
     public OrderResDto markOrderPaid(UUID orderUuid, MarkOrderPaidReqDto request, UUID currentUserUuid) {
         if (request.getPaymentMethod() == PaymentMethod.ONLINE) {
             throw new InvalidOrderOperationException("A walk-in order can only be marked paid as Cash or Card");
         }
 
-        Order order = findByUuid(orderUuid);
+        Order order = lockByUuid(orderUuid);
         Payment payment = paymentRepo.findByOrderId(order.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found for this order"));
         if (payment.getStatus() == PaymentStatus.SUCCEEDED) {
@@ -253,33 +260,39 @@ public class OrderService {
         return toResDto(order);
     }
 
+    @Transactional
     public OrderResDto setOutForDelivery(UUID uuid, UUID currentUserUuid) {
         return transitionStatus(uuid, OrderType.DELIVERY, OrderStatus.COMPLETED, OrderStatus.OUT_FOR_DELIVERY, currentUserUuid);
     }
 
+    @Transactional
     public OrderResDto setDelivered(UUID uuid, UUID currentUserUuid) {
         return transitionStatus(uuid, OrderType.DELIVERY, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DELIVERED, currentUserUuid);
     }
 
+    @Transactional
     public OrderResDto setReadyForPickup(UUID uuid, UUID currentUserUuid) {
         return transitionStatus(uuid, OrderType.PICKUP, OrderStatus.COMPLETED, OrderStatus.READY_FOR_PICKUP, currentUserUuid);
     }
 
+    @Transactional
     public OrderResDto setPickedUp(UUID uuid, UUID currentUserUuid) {
         return transitionStatus(uuid, OrderType.PICKUP, OrderStatus.READY_FOR_PICKUP, OrderStatus.PICKED_UP, currentUserUuid);
     }
 
+    @Transactional
     public OrderResDto startPreparing(UUID uuid, UUID currentUserUuid) {
         return transitionStatus(uuid, null, OrderStatus.PENDING, OrderStatus.PREPARING, currentUserUuid);
     }
 
+    @Transactional
     public OrderResDto completeOrder(UUID uuid, UUID currentUserUuid) {
         return transitionStatus(uuid, null, OrderStatus.PREPARING, OrderStatus.COMPLETED, currentUserUuid);
     }
 
     private OrderResDto transitionStatus(UUID uuid, OrderType requiredType, OrderStatus requiredCurrentStatus,
                                           OrderStatus newStatus, UUID currentUserUuid) {
-        Order order = findByUuid(uuid);
+        Order order = lockByUuid(uuid);
         if (requiredType != null && order.getOrderType() != requiredType) {
             throw new InvalidOrderOperationException("This action only applies to " + requiredType + " orders");
         }
@@ -294,6 +307,12 @@ public class OrderService {
         events.publishEvent(new OrderLiveUpdates.OrdersChanged());
 
         return toResDto(order);
+    }
+
+    // Used before changing an order, so two clicks at the same moment can't both count.
+    private Order lockByUuid(UUID uuid) {
+        return orderRepo.lockByUuid(uuid)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
     }
 
     private Order findByUuid(UUID uuid) {

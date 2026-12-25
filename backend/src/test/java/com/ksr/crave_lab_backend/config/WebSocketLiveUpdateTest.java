@@ -1,9 +1,11 @@
 package com.ksr.crave_lab_backend.config;
 
+import com.ksr.crave_lab_backend.repo.BackofficeUserRepo;
 import com.ksr.crave_lab_backend.security.JwtAuthenticationFilter;
 import com.ksr.crave_lab_backend.security.JwtService;
 import com.ksr.crave_lab_backend.security.WebSocketAuthInterceptor;
 import com.ksr.crave_lab_backend.service.OrderLiveUpdates;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -19,6 +21,7 @@ import org.springframework.messaging.converter.StringMessageConverter;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -31,12 +34,14 @@ import org.springframework.web.socket.messaging.WebSocketStompClient;
 
 import java.lang.reflect.Type;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 
 // Real server and real connections, but no database.
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, classes = WebSocketLiveUpdateTest.TestApp.class, properties = {
@@ -77,6 +82,11 @@ class WebSocketLiveUpdateTest {
         }
     }
 
+    private static final UUID STAFF_UUID = UUID.randomUUID();
+
+    @MockitoBean
+    private BackofficeUserRepo backofficeUserRepo;
+
     @LocalServerPort
     private int port;
 
@@ -91,6 +101,11 @@ class WebSocketLiveUpdateTest {
 
     private final BlockingQueue<String> received = new LinkedBlockingQueue<>();
     private final BlockingQueue<String> errors = new LinkedBlockingQueue<>();
+
+    @BeforeEach
+    void staffUserIsActive() {
+        when(backofficeUserRepo.isLoginValid(STAFF_UUID, 0)).thenReturn(true);
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"SUPER_ADMIN", "CASHIER", "KITCHEN"})
@@ -162,7 +177,7 @@ class WebSocketLiveUpdateTest {
     }
 
     private String staffToken(String role) {
-        return jwtService.generateAccessToken("staff", Map.of("type", "STAFF", "role", role));
+        return jwtService.generateAccessToken(STAFF_UUID.toString(), Map.of("type", "STAFF", "role", role));
     }
 
     private StompSession connect(String token) throws Exception {

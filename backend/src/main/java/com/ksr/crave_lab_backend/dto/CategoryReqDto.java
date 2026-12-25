@@ -1,6 +1,7 @@
 package com.ksr.crave_lab_backend.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -10,6 +11,7 @@ import lombok.Setter;
 public class CategoryReqDto {
 
     @NotBlank(message = "Category name is required")
+    @Size(max = 100, message = "Category name can't be longer than 100 characters")
     private String name;
 
     private int displayOrder = 0;
