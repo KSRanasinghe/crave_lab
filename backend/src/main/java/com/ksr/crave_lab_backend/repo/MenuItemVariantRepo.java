@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public interface MenuItemVariantRepo extends JpaRepository<MenuItemVariant, Long> {
 
-    List<MenuItemVariant> findByItemId(Long itemId);
+    List<MenuItemVariant> findByItemIdOrderById(Long itemId);
 
     // Used when a request comes in with a variant's public uuid (e.g. adding it to an order).
     Optional<MenuItemVariant> findByUuid(UUID uuid);
