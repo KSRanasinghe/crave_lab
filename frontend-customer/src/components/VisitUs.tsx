@@ -1,7 +1,7 @@
 import { Link } from "react-router"
 import { ArrowRight, Clock, MapPin, Phone, type LucideIcon } from "lucide-react"
-import { useSeen } from "@/hooks/use-seen"
-import { CONTACT, MAP_EMBED, MAP_LINK, PHONE_LINK } from "@/lib/contact"
+import PlaceMap from "@/components/PlaceMap"
+import { CONTACT, PHONE_LINK } from "@/lib/contact"
 import { cn } from "@/lib/utils"
 
 export default function VisitUs() {
@@ -27,7 +27,7 @@ export default function VisitUs() {
 
             {/* The map and the orange bar look like one card. Only the address may break into two lines. */}
             <div className="overflow-hidden rounded-2xl">
-                <Map />
+                <PlaceMap className="h-72 md:h-96" />
                 <div className="bg-primary text-primary-foreground divide-y divide-black/20 sm:flex sm:divide-x sm:divide-y-0 sm:*:not-first:shrink-0">
                     <Detail icon={MapPin} label="Find us" text={CONTACT.address} />
                     <Detail icon={Clock} label="Open daily" text={CONTACT.hours} />
@@ -35,39 +35,6 @@ export default function VisitUs() {
                 </div>
             </div>
         </section>
-    )
-}
-
-// The whole map is one link to Google Maps, so it never catches the page's scrolling.
-function Map() {
-    // The map starts loading when the visitor is 300 pixels away from it.
-    const [box, near] = useSeen<HTMLAnchorElement>({ rootMargin: "300px" })
-
-    return (
-        <a
-            ref={box}
-            href={MAP_LINK}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Open our place in Google Maps"
-            className="group bg-card relative block h-72 overflow-hidden md:h-96"
-        >
-            {/* Bigger than the box at the top left, to hide the map's zoom buttons. */}
-            <div className="pointer-events-none absolute -top-20 -left-12 right-0 bottom-0">
-                {near && (
-                    <iframe
-                        src={MAP_EMBED}
-                        title="Map"
-                        tabIndex={-1}
-                        className="size-full brightness-90 grayscale invert"
-                    />
-                )}
-                <MapPin className="fill-primary absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-full text-black" />
-            </div>
-            <span className="group-hover:bg-primary absolute top-4 right-4 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black transition-colors">
-                Open in Google Maps
-            </span>
-        </a>
     )
 }
 
