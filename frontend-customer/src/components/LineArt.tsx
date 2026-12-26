@@ -52,6 +52,29 @@ export function Tomato({ className }: { className?: string }) {
     )
 }
 
+export function EmptyPlate({ className }: { className?: string }) {
+    return (
+        <Drawing className={className}>
+            <circle cx="60" cy="60" r="32" />
+            <circle cx="60" cy="60" r="21" />
+            <path d="M46 56C48 51 52 48 57 47" />
+            <path d="M8 28V42C8 53 20 53 20 42V28M14 28V96" />
+            <path d="M106 54C98 54 97 28 106 28C115 28 114 54 106 54V96" />
+        </Drawing>
+    )
+}
+
+export function PhoneCode({ className }: { className?: string }) {
+    return (
+        <Drawing className={className}>
+            <rect x="24" y="10" width="52" height="100" rx="10" />
+            <path d="M44 18H56M46 102H54" />
+            <path d="M58 34H100C104 34 107 37 107 41V59C107 63 104 66 100 66H76L64 76V66H58C54 66 51 63 51 59V41C51 37 54 34 58 34Z" fill="var(--card)" />
+            <path d="M65 45V55M60.7 47.5L69.3 52.5M60.7 52.5L69.3 47.5M79 45V55M74.7 47.5L83.3 52.5M74.7 52.5L83.3 47.5M93 45V55M88.7 47.5L97.3 52.5M88.7 52.5L97.3 47.5" />
+        </Drawing>
+    )
+}
+
 // Where each leaf joins the stem, and which way it points.
 const LEAVES = [
     { x: 32, y: 93, angle: -98 },

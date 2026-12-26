@@ -1,6 +1,5 @@
 import { NavLink, useLocation } from "react-router"
 import { ShoppingCart } from "lucide-react"
-import { showComingSoon } from "@/lib/coming-soon"
 import { NAV_LINKS } from "@/lib/nav-links"
 import { cn } from "@/lib/utils"
 
@@ -34,20 +33,31 @@ export default function NavIsland() {
                 </NavLink>
             ))}
 
-            <button
-                type="button"
-                onClick={showComingSoon}
+            <NavLink
+                to="/cart"
                 aria-label={`Cart, ${cartCount} items`}
-                className={cn(itemStyle, "hover:bg-black/10 md:gap-3.5")}
+                className={({ isActive }) =>
+                    cn(itemStyle, "md:gap-3.5", isActive ? "bg-black text-white" : "hover:bg-black/10")
+                }
             >
-                <span className="relative">
-                    <ShoppingCart className="size-5" />
-                    <span className="absolute -top-1.5 -right-2.5 grid h-4 min-w-4 place-items-center rounded-[5px] bg-black px-1 text-[10px] leading-none font-bold text-white">
-                        {cartCount > 9 ? "9+" : cartCount}
-                    </span>
-                </span>
-                Cart
-            </button>
+                {({ isActive }) => (
+                    <>
+                        <span className="relative">
+                            <ShoppingCart className="size-5" />
+                            {/* On the Cart page the button is black, so the label turns orange. */}
+                            <span
+                                className={cn(
+                                    "absolute -top-1.5 -right-2.5 grid h-4 min-w-4 place-items-center rounded-[5px] px-1 text-[10px] leading-none font-bold",
+                                    isActive ? "bg-primary text-black" : "bg-black text-white"
+                                )}
+                            >
+                                {cartCount > 9 ? "9+" : cartCount}
+                            </span>
+                        </span>
+                        Cart
+                    </>
+                )}
+            </NavLink>
         </nav>
     )
 }
