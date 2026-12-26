@@ -36,6 +36,8 @@ public class MenuItemService {
     private final ComboOfferItemRepo comboOfferItemRepo;
     private final CategoryRepo categoryRepo;
     private final ActivityLogService activityLogService;
+    // Category order first, then the order the items were added.
+    private static final Sort MENU_ORDER = Sort.by("category.displayOrder", "category.id", "id");
 
     @Transactional
     public MenuItemResDto createMenuItem(MenuItemReqDto request, UUID currentUserUuid) {
@@ -58,13 +60,19 @@ public class MenuItemService {
     }
 
     public List<MenuItemResDto> listMenuItems(UUID categoryUuid) {
-        // Category order first, then the order the items were added.
-        Sort sort = Sort.by("category.displayOrder", "category.id", "id");
+
         List<MenuItem> menuItems = categoryUuid == null
-                ? menuItemRepo.findAll(sort)
-                : menuItemRepo.findByCategoryId(findCategoryByUuid(categoryUuid).getId(), sort);
+                ? menuItemRepo.findAll(MENU_ORDER)
+                : menuItemRepo.findByCategoryId(findCategoryByUuid(categoryUuid).getId(), MENU_ORDER);
 
         return menuItems.stream()
+                .map(menuItem -> toResDto(menuItem, menuItemVariantRepo.findByItemIdOrderById(menuItem.getId())))
+                .toList();
+    }
+
+    // The menu customers see.
+    public List<MenuItemResDto> listActiveMenuItems() {
+        return menuItemRepo.findAllActive(MENU_ORDER).stream()
                 .map(menuItem -> toResDto(menuItem, menuItemVariantRepo.findByItemIdOrderById(menuItem.getId())))
                 .toList();
     }

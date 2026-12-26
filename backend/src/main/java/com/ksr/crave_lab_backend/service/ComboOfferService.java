@@ -53,6 +53,13 @@ public class ComboOfferService {
                 .toList();
     }
 
+    // The combo offers customers see.
+    public List<ComboOfferResDto> listActiveComboOffers() {
+        return comboOfferRepo.findByActiveTrue(Sort.by("id")).stream()
+                .map(comboOffer -> toResDto(comboOffer, comboOfferItemRepo.findByComboOfferId(comboOffer.getId())))
+                .toList();
+    }
+
     @Transactional
     public ComboOfferResDto updateComboOffer(UUID uuid, ComboOfferReqDto request, UUID currentUserUuid) {
         ComboOffer comboOffer = findByUuid(uuid);

@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -46,6 +47,8 @@ public class SecurityFilterConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/backoffice/auth/**", "/api/auth/**", "/actuator/health", "/error").permitAll()
+                        // Customers can see without logging in.
+                        .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                         // The login token is checked by WebSocketAuthInterceptor instead.
                         .requestMatchers("/ws").permitAll()
                         .anyRequest().authenticated()
