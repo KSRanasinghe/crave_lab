@@ -46,9 +46,14 @@ export default function Footer() {
 
             <div className="text-muted-foreground mt-8 flex flex-col items-center gap-3 border-t pt-6 text-sm md:flex-row md:justify-between">
                 <p>© {new Date().getFullYear()} Crave Lab. All rights reserved.</p>
-                <Link to="/terms" className="hover:text-foreground py-1 transition-colors">
+                <NavLink
+                    to="/terms"
+                    className={({ isActive }) =>
+                        cn("hover:text-foreground py-1 transition-colors", isActive && "text-primary")
+                    }
+                >
                     Terms & Conditions
-                </Link>
+                </NavLink>
             </div>
         </footer>
     )

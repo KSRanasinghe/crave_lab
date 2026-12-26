@@ -7,6 +7,7 @@ import Contact from "./pages/Contact"
 import Home from "./pages/Home"
 import Menu from "./pages/Menu"
 import NotFound from "./pages/NotFound"
+import Terms from "./pages/Terms"
 
 const router = createBrowserRouter([
     {
@@ -16,6 +17,7 @@ const router = createBrowserRouter([
             { path: "/menu", element: <Menu /> },
             { path: "/about", element: <About /> },
             { path: "/contact", element: <Contact /> },
+            { path: "/terms", element: <Terms /> },
             { path: "*", element: <NotFound /> },
         ],
     },
