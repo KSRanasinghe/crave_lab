@@ -37,7 +37,7 @@ export default function NewestOffers() {
                 </Link>
             </div>
 
-            <div className="flex flex-col gap-5 md:flex-row">
+            <div className="grid gap-5 md:grid-cols-2">
                 {offers ? (
                     offers.map((offer) => <OfferCard key={offer.uuid} offer={offer} />)
                 ) : (
@@ -54,7 +54,7 @@ export default function NewestOffers() {
 // A grey box with the size of a card, shown while the offers load.
 function LoadingCard() {
     return (
-        <div className="bg-card animate-pulse rounded-2xl md:w-1/2" aria-hidden="true">
+        <div className="bg-card animate-pulse rounded-2xl" aria-hidden="true">
             <div className="aspect-4/3" />
             <div className="h-19 md:h-21" />
         </div>

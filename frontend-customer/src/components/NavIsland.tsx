@@ -1,4 +1,4 @@
-import { NavLink } from "react-router"
+import { NavLink, useLocation } from "react-router"
 import { ShoppingCart } from "lucide-react"
 import { showComingSoon } from "@/lib/coming-soon"
 import { NAV_LINKS } from "@/lib/nav-links"
@@ -7,15 +7,19 @@ import { cn } from "@/lib/utils"
 const itemStyle =
     "flex h-13 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:h-11 md:flex-row md:gap-2 md:px-5 md:text-sm"
 
-// Phones: a bar at the bottom of the screen. Larger screens: it floats at the top.
+// Phones: a bar at the bottom of the screen. Larger screens: at the top, and on Home it follows the scroll.
 export default function NavIsland() {
+    const isHome = useLocation().pathname === "/"
     // Always 0 for now. The real number comes when we build the cart.
     const cartCount = 0
 
     return (
         <nav
             aria-label="Main"
-            className="bg-primary text-primary-foreground fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 gap-1 rounded-2xl p-1.5 shadow-xl shadow-black/50 md:sticky md:inset-x-auto md:top-4 md:bottom-auto md:flex md:self-center"
+            className={cn(
+                "bg-primary text-primary-foreground fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 gap-1 rounded-2xl p-1.5 shadow-xl shadow-black/50 md:inset-x-auto md:bottom-auto md:flex md:self-center",
+                isHome ? "md:sticky md:top-4" : "md:static"
+            )}
         >
             {NAV_LINKS.map(({ to, label, icon: Icon }) => (
                 <NavLink

@@ -11,7 +11,7 @@ function itemText(item: ComboOfferItem) {
 
 export default function OfferCard({ offer }: { offer: ComboOffer }) {
     return (
-        <article className="bg-card group overflow-hidden rounded-2xl md:w-1/2">
+        <article className="bg-card group overflow-hidden rounded-2xl">
             <div className="grid aspect-4/3 place-items-center overflow-hidden">
                 {offer.imageUrl ? (
                     // The name and the dishes are printed on the photo, so the alt text says them too.
