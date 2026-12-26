@@ -4,14 +4,34 @@
     {
       "name": "backend",
       "runtimeExecutable": "backend/mvnw.cmd",
-      "runtimeArgs": ["-f", "backend/pom.xml", "spring-boot:run"],
+      "runtimeArgs": [
+        "-f",
+        "backend/pom.xml",
+        "spring-boot:run"
+      ],
       "port": 8080
     },
     {
       "name": "frontend-backoffice",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--prefix", "frontend-backoffice"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--prefix",
+        "frontend-backoffice"
+      ],
       "port": 5174
+    },
+    {
+      "name": "frontend-customer",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--prefix",
+        "frontend-customer"
+      ],
+      "port": 5173
     }
   ]
 }

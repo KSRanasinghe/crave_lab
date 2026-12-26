@@ -1,18 +1,40 @@
-import { Toaster } from 'react-hot-toast'
+import { Toaster } from "react-hot-toast"
 import { createBrowserRouter } from "react-router"
 import { RouterProvider } from "react-router/dom"
-import Home from './pages/Home'
+import Layout from "./components/Layout"
+import About from "./pages/About"
+import Cart from "./pages/Cart"
+import Contact from "./pages/Contact"
+import Home from "./pages/Home"
+import Login from "./pages/Login"
+import Menu from "./pages/Menu"
+import NotFound from "./pages/NotFound"
+import Terms from "./pages/Terms"
 
-// Just the skeleton route for now - real routes (menu, cart, checkout, etc.)
-// get added in their own feature branches
 const router = createBrowserRouter([
-    { path: "/", element: <Home /> },
+    {
+        element: <Layout />,
+        children: [
+            { path: "/", element: <Home /> },
+            { path: "/menu", element: <Menu /> },
+            { path: "/about", element: <About /> },
+            { path: "/contact", element: <Contact /> },
+            { path: "/terms", element: <Terms /> },
+            { path: "/cart", element: <Cart /> },
+            { path: "/login", element: <Login /> },
+            { path: "*", element: <NotFound /> },
+        ],
+    },
 ])
+
+const toastOptions = {
+    style: { background: "var(--card)", color: "var(--foreground)", border: "1px solid var(--border)" },
+}
 
 function App() {
     return (
         <>
-            <Toaster position='top-center' />
+            <Toaster position="bottom-center" containerStyle={{ bottom: 100 }} toastOptions={toastOptions} />
             <RouterProvider router={router} />
         </>
     )

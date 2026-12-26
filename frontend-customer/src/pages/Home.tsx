@@ -1,8 +1,17 @@
-// Placeholder home page - real menu/browsing pages are added in later feature branches
+import HeroSlider from "@/components/HeroSlider"
+import HomeDelivery from "@/components/HomeDelivery"
+import HomeIntro from "@/components/HomeIntro"
+import NewestOffers from "@/components/NewestOffers"
+import VisitUs from "@/components/VisitUs"
+
 export default function Home() {
-  return (
-    <div className="flex min-h-screen items-center justify-center">
-      <h1 className="text-2xl font-semibold">Crave Lab - Customer App</h1>
-    </div>
-  )
+    return (
+        <>
+            <HeroSlider />
+            <HomeIntro />
+            <NewestOffers />
+            <HomeDelivery />
+            <VisitUs />
+        </>
+    )
 }
