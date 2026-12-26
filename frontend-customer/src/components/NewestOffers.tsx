@@ -29,7 +29,7 @@ export default function NewestOffers() {
                     Our newest combos, made for sharing. Pick one and dinner is sorted.
                 </p>
                 <Link
-                    to="/menu"
+                    to="/menu?tab=Offers"
                     className="mt-6 inline-flex h-13 items-center gap-2 rounded-full bg-white px-7 font-semibold whitespace-nowrap text-black transition-colors hover:bg-white/85 xl:mt-8"
                 >
                     See all offers

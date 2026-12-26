@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import type { ReactNode } from "react"
 import { BadgePercent } from "lucide-react"
+import { useSearchParams } from "react-router"
 import DishCard from "@/components/DishCard"
 import OfferCard from "@/components/OfferCard"
 import PageHeader from "@/components/PageHeader"
@@ -14,10 +15,10 @@ const OFFERS = "Offers"
 export default function Menu() {
     // null means "still loading".
     const [items, setItems] = useState<MenuItem[] | null>(null)
-    const [offers, setOffers] = useState<ComboOffer[]>([])
+    const [offers, setOffers] = useState<ComboOffer[] | null>(null)
     const [failed, setFailed] = useState(false)
-    // null means nothing is clicked yet, so the first category shows.
-    const [clickedTab, setClickedTab] = useState<string | null>(null)
+    // The open tab is kept in the address, like /menu?tab=Offers.
+    const [params, setParams] = useSearchParams()
 
     useEffect(() => {
         api.get<MenuItem[]>("/api/public/menu-items")
@@ -32,8 +33,16 @@ export default function Menu() {
 
     // A Set keeps each category name only once.
     const categories = [...new Set(items?.map((item) => item.categoryName))]
-    const tab = clickedTab ?? categories[0]
+    const tabs = offers?.length ? [...categories, OFFERS] : categories
+    const askedTab = params.get("tab")
+    // A wrong or missing tab name opens the first category.
+    const tab = tabs.find((name) => name === askedTab) ?? categories[0]
     const shownItems = items?.filter((item) => item.categoryName === tab)
+    const loading = !items || (askedTab === OFFERS && !offers)
+
+    function openTab(name: string) {
+        setParams({ tab: name }, { replace: true, preventScrollReset: true })
+    }
 
     return (
         <>
@@ -47,12 +56,12 @@ export default function Menu() {
                     className="-mx-4 flex min-h-13 gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:mx-0 md:gap-2 md:px-0"
                 >
                     {categories.map((name) => (
-                        <TabButton key={name} active={tab === name} onClick={() => setClickedTab(name)}>
+                        <TabButton key={name} active={tab === name} onClick={() => openTab(name)}>
                             {name}
                         </TabButton>
                     ))}
-                    {categories.length > 0 && offers.length > 0 && (
-                        <TabButton isOffer active={tab === OFFERS} onClick={() => setClickedTab(OFFERS)}>
+                    {categories.length > 0 && tabs.includes(OFFERS) && (
+                        <TabButton isOffer active={tab === OFFERS} onClick={() => openTab(OFFERS)}>
                             <BadgePercent className="size-5" />
                             {OFFERS}
                         </TabButton>
@@ -65,11 +74,11 @@ export default function Menu() {
                     <Message text="There are no dishes right now. Please come back soon." />
                 ) : (
                     <div className="mt-5 grid gap-4 sm:grid-cols-2 md:mt-8 md:gap-5 lg:grid-cols-3 2xl:grid-cols-4">
-                        {tab === OFFERS
-                            ? offers.map((offer) => <OfferCard key={offer.uuid} offer={offer} />)
-                            : shownItems
-                              ? shownItems.map((item) => <DishCard key={item.uuid} item={item} />)
-                              : Array.from({ length: 8 }, (_, index) => <LoadingCard key={index} />)}
+                        {loading
+                            ? Array.from({ length: 8 }, (_, index) => <LoadingCard key={index} />)
+                            : tab === OFFERS
+                              ? offers?.map((offer) => <OfferCard key={offer.uuid} offer={offer} />)
+                              : shownItems?.map((item) => <DishCard key={item.uuid} item={item} />)}
                     </div>
                 )}
             </section>

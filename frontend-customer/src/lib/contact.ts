@@ -1,12 +1,12 @@
 // Sample details. Change them here, and every page that shows them changes too.
 export const CONTACT = {
-    address: "123 Sample Street, Colombo 03",
-    phone: "011 000 0000",
-    email: "hello@example.com",
+    address: "27 Lab Lane, Gampaha",
+    phone: "033 012 3456",
+    email: "hello@cravelab.lk",
     hours: "9.00 AM to 11.00 PM",
     // The place of the pin on the map.
-    latitude: 6.9055,
-    longitude: 79.8521,
+    latitude: 7.0917,
+    longitude: 79.9999,
 }
 
 const { latitude, longitude } = CONTACT
@@ -18,10 +18,5 @@ export const EMAIL_LINK = `mailto:${CONTACT.email}`
 // Opens the place in Google Maps.
 export const MAP_LINK = `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`
 
-// The free OpenStreetMap map, with the pin's place in the middle.
-export const MAP_EMBED = `https://www.openstreetmap.org/export/embed.html?layer=mapnik&bbox=${[
-    longitude - 0.004,
-    latitude - 0.002,
-    longitude + 0.004,
-    latitude + 0.002,
-].join(",")}`
+// The free Google map with a pin. "t=h" is the satellite view with road names.
+export const MAP_EMBED = `https://maps.google.com/maps?q=${latitude},${longitude}&t=h&z=17&output=embed`

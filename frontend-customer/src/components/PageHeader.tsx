@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { Link } from "react-router"
 import {
     Breadcrumb,
@@ -12,6 +13,14 @@ type PageHeaderProps = { page: string; title: string; text: string }
 
 // The orange title section at the top of every page except Home.
 export default function PageHeader({ page, title, text }: PageHeaderProps) {
+    // The name in the browser tab. Leaving the page puts the normal name back.
+    useEffect(() => {
+        document.title = `${page} | Crave Lab`
+        return () => {
+            document.title = "Crave Lab"
+        }
+    }, [page])
+
     return (
         <section className="bg-primary text-primary-foreground mt-2 px-4 py-8 md:mt-8 md:px-10 md:py-12 xl:px-16">
             <Breadcrumb>

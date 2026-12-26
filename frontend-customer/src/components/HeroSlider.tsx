@@ -60,8 +60,10 @@ export default function HeroSlider() {
                     <br />
                     <span className="text-primary">a science.</span>
                 </h1>
-                <p className="mt-5 max-w-sm text-base text-white/80 md:max-w-56 md:text-lg lg:max-w-72 xl:max-w-sm">
-                    Fried rice, kottu and noodles, cooked fresh when you order.
+                <p className="mt-5 max-w-sm text-base text-white/80 md:max-w-72 md:text-lg xl:max-w-sm">
+                    One part fire, two parts spice,
+                    <br />
+                    zero parts boring.
                 </p>
                 <Link
                     to="/menu"
