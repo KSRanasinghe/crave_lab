@@ -1,4 +1,4 @@
-package com.ksr.crave_lab_backend.exception;
+package com.ksr.crave_lab_backend.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
