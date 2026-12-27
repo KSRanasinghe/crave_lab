@@ -2,32 +2,58 @@ import { useState } from "react"
 import type { FormEvent } from "react"
 import { REGEXP_ONLY_DIGITS } from "input-otp"
 import toast from "react-hot-toast"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 import { ArrowLeft, ArrowRight } from "lucide-react"
 import { PhoneCode } from "@/components/LineArt"
 import PageHeader from "@/components/PageHeader"
 import { Input } from "@/components/ui/input"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { Label } from "@/components/ui/label"
+import { useCountdown } from "@/hooks/use-countdown"
+import { api, errorMessage, waitSeconds } from "@/lib/api"
+import { saveLogin } from "@/lib/auth-storage"
 import { toLocalPhone } from "@/lib/phone"
+import type { CustomerLogin } from "@/types/customer"
 
 const CODE_LENGTH = 6
 
 const buttonStyle =
     "bg-primary text-primary-foreground hover:bg-primary/85 inline-flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-full font-semibold transition-colors disabled:pointer-events-none disabled:opacity-40"
 
-// Only for now. The backend part comes next.
-function showPreviewNote(text: string) {
-    toast(text, { id: "login" })
+// 75 becomes "1:15".
+function formatTime(seconds: number) {
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
 
 export default function Login() {
     const [phone, setPhone] = useState("")
+    const [sentTo, setSentTo] = useState("")
     const [codeSent, setCodeSent] = useState(false)
+    const [isSending, setIsSending] = useState(false)
+    const { secondsLeft, start } = useCountdown()
 
-    function handleSendCode() {
-        setCodeSent(true)
-        showPreviewNote("This is a preview. No code is sent yet.")
+    async function sendCode() {
+        // Same number again during the wait: go back to the code they already have.
+        if (phone === sentTo && secondsLeft > 0) {
+            setCodeSent(true)
+            return
+        }
+
+        setIsSending(true)
+        try {
+            const { data } = await api.post<{ resendAfterSeconds: number }>("/api/auth/send-otp", {
+                phone: `+94${phone}`,
+            })
+            start(data.resendAfterSeconds)
+            setSentTo(phone)
+            setCodeSent(true)
+            toast.success("We sent you a code.", { id: "login" })
+        } catch (error) {
+            if (codeSent) start(waitSeconds(error))
+            toast.error(errorMessage(error), { id: "login" })
+        } finally {
+            setIsSending(false)
+        }
     }
 
     return (
@@ -41,9 +67,16 @@ export default function Login() {
                     {/* A fixed height, so the card doesn't jump between the two steps. */}
                     <div className="flex min-h-92 flex-col justify-center p-5 md:min-h-108 md:border-l md:p-10">
                         {codeSent ? (
-                            <CodeStep phone={phone} onBack={() => setCodeSent(false)} />
+                            <CodeStep
+                                phone={phone}
+                                isSending={isSending}
+                                secondsLeft={secondsLeft}
+                                onWait={start}
+                                onSendAgain={sendCode}
+                                onBack={() => setCodeSent(false)}
+                            />
                         ) : (
-                            <PhoneStep phone={phone} onChange={setPhone} onSend={handleSendCode} />
+                            <PhoneStep phone={phone} isSending={isSending} onChange={setPhone} onSend={sendCode} />
                         )}
                     </div>
                 </div>
@@ -52,9 +85,14 @@ export default function Login() {
     )
 }
 
-type PhoneStepProps = { phone: string; onChange: (phone: string) => void; onSend: () => void }
+type PhoneStepProps = {
+    phone: string
+    isSending: boolean
+    onChange: (phone: string) => void
+    onSend: () => void
+}
 
-function PhoneStep({ phone, onChange, onSend }: PhoneStepProps) {
+function PhoneStep({ phone, isSending, onChange, onSend }: PhoneStepProps) {
     function handleSubmit(event: FormEvent) {
         event.preventDefault()
         onSend()
@@ -81,13 +119,14 @@ function PhoneStep({ phone, onChange, onSend }: PhoneStepProps) {
                     pattern="7[01245678](?!(\d)\1{6})\d{7}"
                     title="Use a mobile number like 771234567"
                     value={phone}
+                    readOnly={isSending}
                     onChange={(event) => onChange(toLocalPhone(event.target.value))}
                     className="bg-background h-12 rounded-xl pr-4 pl-14 md:text-base"
                 />
             </div>
 
-            <button type="submit" className={`${buttonStyle} mt-5`}>
-                Send code
+            <button type="submit" disabled={isSending} className={`${buttonStyle} mt-5`}>
+                {isSending ? "Sending..." : "Send code"}
                 <ArrowRight className="size-5" />
             </button>
 
@@ -102,12 +141,44 @@ function PhoneStep({ phone, onChange, onSend }: PhoneStepProps) {
     )
 }
 
-function CodeStep({ phone, onBack }: { phone: string; onBack: () => void }) {
-    const [code, setCode] = useState("")
+type CodeStepProps = {
+    phone: string
+    isSending: boolean
+    secondsLeft: number
+    onWait: (seconds: number) => void
+    onSendAgain: () => void
+    onBack: () => void
+}
 
-    function handleSubmit(event: FormEvent) {
+function CodeStep({ phone, isSending, secondsLeft, onWait, onSendAgain, onBack }: CodeStepProps) {
+    const [code, setCode] = useState("")
+    const [problem, setProblem] = useState("")
+    const [isChecking, setIsChecking] = useState(false)
+    const navigate = useNavigate()
+
+    async function handleSubmit(event: FormEvent) {
         event.preventDefault()
-        showPreviewNote("This is a preview. Login doesn't work yet.")
+        setIsChecking(true)
+        setProblem("")
+        try {
+            const { data } = await api.post<CustomerLogin>("/api/auth/verify-otp", { phone: `+94${phone}`, code })
+            saveLogin(data)
+            toast.success("You're logged in.", { id: "login" })
+            // "replace" stops the Back button from opening this step again.
+            navigate("/menu", { replace: true })
+        } catch (error) {
+            setCode("")
+            setIsChecking(false)
+            setProblem(errorMessage(error))
+            // Too many wrong codes also stops "Send again".
+            if (waitSeconds(error) > 0) onWait(waitSeconds(error))
+        }
+    }
+
+    function handleSendAgain() {
+        setCode("")
+        setProblem("")
+        onSendAgain()
     }
 
     return (
@@ -124,6 +195,7 @@ function CodeStep({ phone, onBack }: { phone: string; onBack: () => void }) {
                 onChange={setCode}
                 autoFocus
                 aria-label="6-digit code"
+                aria-describedby="code-problem"
                 containerClassName="mt-6"
             >
                 <InputOTPGroup className="w-full gap-2">
@@ -137,26 +209,33 @@ function CodeStep({ phone, onBack }: { phone: string; onBack: () => void }) {
                 </InputOTPGroup>
             </InputOTP>
 
-            <button type="submit" disabled={code.length < CODE_LENGTH} className={`${buttonStyle} mt-6`}>
-                Continue
+            {/* Always here, so the button below doesn't jump. */}
+            <p id="code-problem" role="alert" className="text-destructive mt-2 mb-3 min-h-5 text-sm font-medium">
+                {problem}
+            </p>
+
+            <button type="submit" disabled={isChecking || code.length < CODE_LENGTH} className={buttonStyle}>
+                {isChecking ? "Checking..." : "Continue"}
                 <ArrowRight className="size-5" />
             </button>
 
             <div className="mt-4 flex justify-between gap-4 text-sm font-medium">
                 <button
                     type="button"
+                    disabled={isChecking}
                     onClick={onBack}
-                    className="hover:text-primary flex cursor-pointer items-center gap-1.5 py-2 transition-colors"
+                    className="hover:text-primary flex cursor-pointer items-center gap-1.5 py-2 transition-colors disabled:pointer-events-none disabled:opacity-40"
                 >
                     <ArrowLeft className="size-4" />
                     Change number
                 </button>
                 <button
                     type="button"
-                    onClick={() => showPreviewNote("This is a preview. No code is sent yet.")}
-                    className="text-primary cursor-pointer py-2 hover:underline"
+                    disabled={isSending || isChecking || secondsLeft > 0}
+                    onClick={handleSendAgain}
+                    className="text-primary disabled:text-muted-foreground cursor-pointer py-2 tabular-nums hover:underline disabled:pointer-events-none"
                 >
-                    Send again
+                    {isSending ? "Sending..." : secondsLeft > 0 ? `Send again in ${formatTime(secondsLeft)}` : "Send again"}
                 </button>
             </div>
         </form>
