@@ -9,7 +9,8 @@ import PageHeader from "@/components/PageHeader"
 import { Input } from "@/components/ui/input"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { Label } from "@/components/ui/label"
-import { api, errorMessage } from "@/lib/api"
+import { useCountdown } from "@/hooks/use-countdown"
+import { api, errorMessage, waitSeconds } from "@/lib/api"
 import { saveLogin } from "@/lib/auth-storage"
 import { toLocalPhone } from "@/lib/phone"
 import type { CustomerLogin } from "@/types/customer"
@@ -19,18 +20,36 @@ const CODE_LENGTH = 6
 const buttonStyle =
     "bg-primary text-primary-foreground hover:bg-primary/85 inline-flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-full font-semibold transition-colors disabled:pointer-events-none disabled:opacity-40"
 
+// 75 becomes "1:15".
+function formatTime(seconds: number) {
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+}
+
 export default function Login() {
     const [phone, setPhone] = useState("")
+    const [sentTo, setSentTo] = useState("")
     const [codeSent, setCodeSent] = useState(false)
     const [isSending, setIsSending] = useState(false)
+    const { secondsLeft, start } = useCountdown()
 
     async function sendCode() {
+        // Same number again during the wait: go back to the code they already have.
+        if (phone === sentTo && secondsLeft > 0) {
+            setCodeSent(true)
+            return
+        }
+
         setIsSending(true)
         try {
-            await api.post("/api/auth/send-otp", { phone: `+94${phone}` })
+            const { data } = await api.post<{ resendAfterSeconds: number }>("/api/auth/send-otp", {
+                phone: `+94${phone}`,
+            })
+            start(data.resendAfterSeconds)
+            setSentTo(phone)
             setCodeSent(true)
             toast.success("We sent you a code.", { id: "login" })
         } catch (error) {
+            if (codeSent) start(waitSeconds(error))
             toast.error(errorMessage(error), { id: "login" })
         } finally {
             setIsSending(false)
@@ -51,6 +70,8 @@ export default function Login() {
                             <CodeStep
                                 phone={phone}
                                 isSending={isSending}
+                                secondsLeft={secondsLeft}
+                                onWait={start}
                                 onSendAgain={sendCode}
                                 onBack={() => setCodeSent(false)}
                             />
@@ -123,18 +144,22 @@ function PhoneStep({ phone, isSending, onChange, onSend }: PhoneStepProps) {
 type CodeStepProps = {
     phone: string
     isSending: boolean
+    secondsLeft: number
+    onWait: (seconds: number) => void
     onSendAgain: () => void
     onBack: () => void
 }
 
-function CodeStep({ phone, isSending, onSendAgain, onBack }: CodeStepProps) {
+function CodeStep({ phone, isSending, secondsLeft, onWait, onSendAgain, onBack }: CodeStepProps) {
     const [code, setCode] = useState("")
+    const [problem, setProblem] = useState("")
     const [isChecking, setIsChecking] = useState(false)
     const navigate = useNavigate()
 
     async function handleSubmit(event: FormEvent) {
         event.preventDefault()
         setIsChecking(true)
+        setProblem("")
         try {
             const { data } = await api.post<CustomerLogin>("/api/auth/verify-otp", { phone: `+94${phone}`, code })
             saveLogin(data)
@@ -144,12 +169,15 @@ function CodeStep({ phone, isSending, onSendAgain, onBack }: CodeStepProps) {
         } catch (error) {
             setCode("")
             setIsChecking(false)
-            toast.error(errorMessage(error), { id: "login" })
+            setProblem(errorMessage(error))
+            // Too many wrong codes also stops "Send again".
+            if (waitSeconds(error) > 0) onWait(waitSeconds(error))
         }
     }
 
     function handleSendAgain() {
         setCode("")
+        setProblem("")
         onSendAgain()
     }
 
@@ -167,6 +195,7 @@ function CodeStep({ phone, isSending, onSendAgain, onBack }: CodeStepProps) {
                 onChange={setCode}
                 autoFocus
                 aria-label="6-digit code"
+                aria-describedby="code-problem"
                 containerClassName="mt-6"
             >
                 <InputOTPGroup className="w-full gap-2">
@@ -180,7 +209,12 @@ function CodeStep({ phone, isSending, onSendAgain, onBack }: CodeStepProps) {
                 </InputOTPGroup>
             </InputOTP>
 
-            <button type="submit" disabled={isChecking || code.length < CODE_LENGTH} className={`${buttonStyle} mt-6`}>
+            {/* Always here, so the button below doesn't jump. */}
+            <p id="code-problem" role="alert" className="text-destructive mt-2 mb-3 min-h-5 text-sm font-medium">
+                {problem}
+            </p>
+
+            <button type="submit" disabled={isChecking || code.length < CODE_LENGTH} className={buttonStyle}>
                 {isChecking ? "Checking..." : "Continue"}
                 <ArrowRight className="size-5" />
             </button>
@@ -197,11 +231,11 @@ function CodeStep({ phone, isSending, onSendAgain, onBack }: CodeStepProps) {
                 </button>
                 <button
                     type="button"
-                    disabled={isSending || isChecking}
+                    disabled={isSending || isChecking || secondsLeft > 0}
                     onClick={handleSendAgain}
-                    className="text-primary cursor-pointer py-2 hover:underline disabled:pointer-events-none disabled:opacity-40"
+                    className="text-primary disabled:text-muted-foreground cursor-pointer py-2 tabular-nums hover:underline disabled:pointer-events-none"
                 >
-                    {isSending ? "Sending..." : "Send again"}
+                    {isSending ? "Sending..." : secondsLeft > 0 ? `Send again in ${formatTime(secondsLeft)}` : "Send again"}
                 </button>
             </div>
         </form>

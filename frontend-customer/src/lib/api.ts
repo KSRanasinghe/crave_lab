@@ -9,3 +9,8 @@ export const api = axios.create({
 export function errorMessage(error: unknown): string {
     return (isAxiosError(error) ? error.response?.data?.message : null) ?? "Something went wrong. Please try again."
 }
+
+// How long the backend asks us to wait, or 0.
+export function waitSeconds(error: unknown): number {
+    return (isAxiosError(error) ? error.response?.data?.retryAfterSeconds : null) ?? 0
+}
