@@ -8,6 +8,15 @@ export type Customer = {
     phone: string
 }
 
+// Mirrors backend/.../dto/ProfileResDto.java
+export type Profile = {
+    title: string | null
+    firstName: string | null
+    lastName: string | null
+    phone: string
+    email: string | null
+}
+
 // Mirrors backend/.../dto/CustomerLoginResDto.java
 export type CustomerLogin = {
     accessToken: string

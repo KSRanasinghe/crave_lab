@@ -1,5 +1,5 @@
 import { Link } from "react-router"
-import { FaceGrinning, User } from "lucide-react"
+import { User, UserCheck } from "lucide-react"
 import Logo from "@/components/Logo"
 import { useLoggedIn } from "@/hooks/use-logged-in"
 
@@ -18,7 +18,7 @@ export default function Header() {
                     title="Your account"
                     className="bg-primary text-primary-foreground hover:bg-primary/85 grid size-11 place-items-center rounded-full transition-colors"
                 >
-                    <FaceGrinning className="size-6" />
+                    <UserCheck className="size-5" />
                 </Link>
             ) : (
                 <Link

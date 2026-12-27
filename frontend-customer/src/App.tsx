@@ -9,6 +9,7 @@ import Home from "./pages/Home"
 import Login from "./pages/Login"
 import Menu from "./pages/Menu"
 import NotFound from "./pages/NotFound"
+import Profile from "./pages/Profile"
 import Terms from "./pages/Terms"
 
 const router = createBrowserRouter([
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
             { path: "/terms", element: <Terms /> },
             { path: "/cart", element: <Cart /> },
             { path: "/login", element: <Login /> },
+            { path: "/profile", element: <Profile /> },
             { path: "*", element: <NotFound /> },
         ],
     },
