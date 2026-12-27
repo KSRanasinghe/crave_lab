@@ -50,6 +50,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResDto(ex.getMessage()));
     }
 
+    @ExceptionHandler(PhoneTakenException.class)
+    public ResponseEntity<ErrorResDto> handlePhoneTaken(PhoneTakenException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResDto(ex.getMessage()));
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResDto> handleResourceNotFound(ResourceNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResDto(ex.getMessage()));
