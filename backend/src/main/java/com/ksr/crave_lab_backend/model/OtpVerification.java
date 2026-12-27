@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.time.Instant;
 
@@ -38,4 +39,11 @@ public class OtpVerification extends BaseEntity {
 
     @Column(nullable = false)
     private boolean used = false;
+
+    // How many codes were sent in a row. The default is for rows made before this column.
+    @ColumnDefault("0")
+    @Column(nullable = false)
+    private int sentCount = 0;
+
+    private Instant lastSentAt;
 }

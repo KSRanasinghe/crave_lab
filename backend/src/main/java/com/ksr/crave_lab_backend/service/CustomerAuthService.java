@@ -1,8 +1,9 @@
 package com.ksr.crave_lab_backend.service;
 
 import com.ksr.crave_lab_backend.dto.CustomerLoginResDto;
+import com.ksr.crave_lab_backend.dto.SendOtpResDto;
 import com.ksr.crave_lab_backend.exception.InvalidOtpException;
-import com.ksr.crave_lab_backend.exception.TooManyOtpAttemptsException;
+import com.ksr.crave_lab_backend.exception.OtpWaitException;
 import com.ksr.crave_lab_backend.model.Customer;
 import com.ksr.crave_lab_backend.model.CustomerRefreshToken;
 import com.ksr.crave_lab_backend.model.OtpVerification;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 // Customer login with a phone number and a 6-digit code (see PRD 3.1).
@@ -27,6 +29,9 @@ public class CustomerAuthService {
     private static final Duration CODE_LIFETIME = Duration.ofMinutes(5);
     private static final Duration LOCK_TIME = Duration.ofMinutes(15);
     private static final int MAX_ATTEMPTS = 3;
+    // The wait after the 1st, 2nd, 3rd and 4th code.
+    private static final List<Duration> RESEND_WAITS =
+            List.of(Duration.ZERO, Duration.ofSeconds(30), Duration.ofSeconds(60), LOCK_TIME);
 
     private final OtpVerificationRepo otpVerificationRepo;
     private final PasswordEncoder passwordEncoder;
@@ -36,10 +41,13 @@ public class CustomerAuthService {
     private final JwtService jwtService;
 
     @Transactional
-    public void sendOtp(String phone) {
+    public SendOtpResDto sendOtp(String phone) {
+        otpVerificationRepo.lockPhone(phone);
+
         // Reuse the unused row, so an older code stops working.
         OtpVerification otp = otpVerificationRepo.findFirstByPhoneAndUsedFalseOrderByCreatedAtDesc(phone)
                 .orElseGet(OtpVerification::new);
+        Instant now = Instant.now();
 
         // Asking for a new code must not give extra tries.
         if (isActive(otp)) {
@@ -47,27 +55,30 @@ public class CustomerAuthService {
         } else {
             otp.setAttemptCount(0);
         }
+        checkResendWait(otp, now);
 
         String code = String.format("%06d", RANDOM.nextInt(1_000_000));
         otp.setPhone(phone);
         otp.setCode(passwordEncoder.encode(code));
-        otp.setExpiresAt(Instant.now().plus(CODE_LIFETIME));
+        otp.setExpiresAt(now.plus(CODE_LIFETIME));
+        otp.setSentCount(otp.getSentCount() + 1);
+        otp.setLastSentAt(now);
         otpVerificationRepo.save(otp);
 
         smsService.sendOtp(phone, code);
+        return new SendOtpResDto(waitAfter(otp.getSentCount()).toSeconds());
     }
 
     // The wrong tries must stay saved even when we throw an error.
-    @Transactional(noRollbackFor = {InvalidOtpException.class, TooManyOtpAttemptsException.class})
+    @Transactional(noRollbackFor = {InvalidOtpException.class, OtpWaitException.class})
     public CustomerLoginResDto verifyOtp(String phone, String code) {
         OtpVerification otp = otpVerificationRepo.findFirstByPhoneAndUsedFalseOrderByCreatedAtDesc(phone)
                 .filter(this::isActive)
-                .orElseThrow(InvalidOtpException::new);
+                .orElseThrow(() -> new InvalidOtpException("That code has expired. Please ask for a new one."));
         checkNotLocked(otp);
 
         if (!passwordEncoder.matches(code, otp.getCode())) {
-            countWrongTry(otp);
-            throw new InvalidOtpException();
+            throw wrongCode(otp);
         }
 
         otp.setUsed(true);
@@ -80,17 +91,45 @@ public class CustomerAuthService {
 
     private void checkNotLocked(OtpVerification otp) {
         if (otp.getAttemptCount() >= MAX_ATTEMPTS) {
-            throw new TooManyOtpAttemptsException();
+            throw locked(otp);
         }
     }
 
-    // The last wrong try locks this phone for a while.
-    private void countWrongTry(OtpVerification otp) {
+    private OtpWaitException locked(OtpVerification otp) {
+        return new OtpWaitException("Too many wrong codes. Try again", secondsBetween(Instant.now(), otp.getExpiresAt()));
+    }
+
+    // Counts the wrong try. The last one locks this phone for a while.
+    private RuntimeException wrongCode(OtpVerification otp) {
         otp.setAttemptCount(otp.getAttemptCount() + 1);
-        if (otp.getAttemptCount() >= MAX_ATTEMPTS) {
+        int triesLeft = MAX_ATTEMPTS - otp.getAttemptCount();
+        if (triesLeft == 0) {
             otp.setExpiresAt(Instant.now().plus(LOCK_TIME));
-            throw new TooManyOtpAttemptsException();
+            return locked(otp);
         }
+        return new InvalidOtpException("That code is wrong. " + triesLeft + (triesLeft == 1 ? " try left." : " tries left."));
+    }
+
+    // Each new code has a longer wait. After 15 quiet minutes the count starts again.
+    private void checkResendWait(OtpVerification otp, Instant now) {
+        if (otp.getLastSentAt() == null || !otp.getLastSentAt().plus(LOCK_TIME).isAfter(now)) {
+            otp.setSentCount(0);
+            return;
+        }
+
+        Instant nextAllowed = otp.getLastSentAt().plus(waitAfter(otp.getSentCount()));
+        if (nextAllowed.isAfter(now)) {
+            throw new OtpWaitException("You can ask for a new code", secondsBetween(now, nextAllowed));
+        }
+    }
+
+    private Duration waitAfter(int sentCount) {
+        return RESEND_WAITS.get(sentCount - 1);
+    }
+
+    // Rounded up, so the page never tries a moment too early.
+    private long secondsBetween(Instant from, Instant to) {
+        return Duration.between(from, to).plusMillis(999).toSeconds();
     }
 
     private CustomerLoginResDto buildLoginResponse(Customer customer) {
