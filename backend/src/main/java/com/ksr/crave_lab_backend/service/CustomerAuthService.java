@@ -72,6 +72,13 @@ public class CustomerAuthService {
     // The wrong tries must stay saved even when we throw an error.
     @Transactional(noRollbackFor = {InvalidOtpException.class, OtpWaitException.class})
     public CustomerLoginResDto verifyOtp(String phone, String code) {
+        checkCode(phone, code);
+        return buildLoginResponse(customerService.findOrCreateAccount(phone));
+    }
+
+    // Also used when a customer changes their phone number.
+    @Transactional(noRollbackFor = {InvalidOtpException.class, OtpWaitException.class})
+    public void checkCode(String phone, String code) {
         OtpVerification otp = otpVerificationRepo.findFirstByPhoneAndUsedFalseOrderByCreatedAtDesc(phone)
                 .filter(this::isActive)
                 .orElseThrow(() -> new InvalidOtpException("That code has expired. Please ask for a new one."));
@@ -82,7 +89,6 @@ public class CustomerAuthService {
         }
 
         otp.setUsed(true);
-        return buildLoginResponse(customerService.findOrCreateAccount(phone));
     }
 
     private boolean isActive(OtpVerification otp) {
