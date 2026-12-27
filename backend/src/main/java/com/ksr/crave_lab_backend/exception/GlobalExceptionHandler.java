@@ -1,5 +1,7 @@
 package com.ksr.crave_lab_backend.exception;
 
+import com.ksr.crave_lab_backend.dto.ErrorResDto;
+import com.ksr.crave_lab_backend.dto.OtpWaitResDto;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -38,9 +40,9 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResDto(ex.getMessage()));
     }
 
-    @ExceptionHandler(TooManyOtpAttemptsException.class)
-    public ResponseEntity<ErrorResDto> handleTooManyOtpAttempts(TooManyOtpAttemptsException ex) {
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(new ErrorResDto(ex.getMessage()));
+    @ExceptionHandler(OtpWaitException.class)
+    public ResponseEntity<OtpWaitResDto> handleOtpWait(OtpWaitException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(new OtpWaitResDto(ex.getMessage(), ex.getSecondsLeft()));
     }
 
     @ExceptionHandler(DuplicateUsernameException.class)
