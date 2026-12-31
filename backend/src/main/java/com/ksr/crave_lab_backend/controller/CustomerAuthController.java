@@ -1,6 +1,7 @@
 package com.ksr.crave_lab_backend.controller;
 
 import com.ksr.crave_lab_backend.dto.CustomerLoginResDto;
+import com.ksr.crave_lab_backend.dto.RefreshTokenReqDto;
 import com.ksr.crave_lab_backend.dto.SendOtpReqDto;
 import com.ksr.crave_lab_backend.dto.SendOtpResDto;
 import com.ksr.crave_lab_backend.dto.VerifyOtpReqDto;
@@ -27,5 +28,10 @@ public class CustomerAuthController {
     @PostMapping("/verify-otp")
     public CustomerLoginResDto verifyOtp(@Valid @RequestBody VerifyOtpReqDto request) {
         return customerAuthService.verifyOtp(request.getPhone(), request.getCode());
+    }
+
+    @PostMapping("/refresh")
+    public CustomerLoginResDto refresh(@Valid @RequestBody RefreshTokenReqDto request) {
+        return customerAuthService.refresh(request.getRefreshToken());
     }
 }
