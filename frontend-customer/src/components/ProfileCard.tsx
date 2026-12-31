@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import type { FormEvent, ReactNode } from "react"
 import toast from "react-hot-toast"
+import ChangeNumberDialog from "@/components/ChangeNumberDialog"
 import CodeStep from "@/components/CodeStep"
 import PhoneInput from "@/components/PhoneInput"
 import { Input } from "@/components/ui/input"
@@ -23,6 +24,7 @@ export default function ProfileCard() {
 
     // The number in the database. A different one needs a code first.
     const [savedPhone, setSavedPhone] = useState("")
+    const [isAsking, setIsAsking] = useState(false)
     const [codeSent, setCodeSent] = useState(false)
     const { sendCode, isSending, secondsLeft, startWait } = useSendCode()
     const localPhone = profile?.phone.replace("+94", "") ?? ""
@@ -57,7 +59,7 @@ export default function ProfileCard() {
     async function handleSubmit(event: FormEvent) {
         event.preventDefault()
         if (profile?.phone !== savedPhone) {
-            handleSendCode()
+            setIsAsking(true)
             return
         }
 
@@ -100,7 +102,7 @@ export default function ProfileCard() {
             ) : (
                 // Nothing can be typed while loading, saving or sending.
                 <fieldset disabled={!profile || isSaving || isSending} className="mt-6 grid gap-5">
-                    <div className="grid grid-cols-[6rem_1fr] gap-x-4 gap-y-5 sm:grid-cols-[6rem_1fr_1fr]">
+                    <div className="grid gap-x-4 gap-y-5 sm:grid-cols-[6rem_1fr_1fr]">
                         <Field id="title" label="Title" required>
                             <NativeSelect
                                 id="title"
@@ -127,7 +129,7 @@ export default function ProfileCard() {
                                 className={inputStyle}
                             />
                         </Field>
-                        <Field id="lastName" label="Last name" required className="col-span-2 sm:col-span-1">
+                        <Field id="lastName" label="Last name" required>
                             <Input
                                 id="lastName"
                                 autoComplete="family-name"
@@ -169,16 +171,25 @@ export default function ProfileCard() {
                     </button>
                 </fieldset>
             )}
+
+            <ChangeNumberDialog
+                open={isAsking}
+                onOpenChange={setIsAsking}
+                oldPhone={savedPhone}
+                newPhone={profile?.phone ?? ""}
+                onKeepOld={() => change("phone", savedPhone)}
+                onConfirm={handleSendCode}
+            />
         </form>
     )
 }
 
-type FieldProps = { id: string; label: string; required?: boolean; className?: string; children: ReactNode }
+type FieldProps = { id: string; label: string; required?: boolean; children: ReactNode }
 
 // A label with its input below it.
-function Field({ id, label, required, className, children }: FieldProps) {
+function Field({ id, label, required, children }: FieldProps) {
     return (
-        <div className={className}>
+        <div>
             <Label htmlFor={id} className="mb-2 gap-1">
                 {label}
                 {required && <span className="text-primary">*</span>}
