@@ -3,6 +3,7 @@ package com.ksr.crave_lab_backend.service;
 import com.ksr.crave_lab_backend.dto.CustomerLoginResDto;
 import com.ksr.crave_lab_backend.dto.SendOtpResDto;
 import com.ksr.crave_lab_backend.exception.InvalidOtpException;
+import com.ksr.crave_lab_backend.exception.InvalidRefreshTokenException;
 import com.ksr.crave_lab_backend.exception.OtpWaitException;
 import com.ksr.crave_lab_backend.model.Customer;
 import com.ksr.crave_lab_backend.model.CustomerRefreshToken;
@@ -73,7 +74,16 @@ public class CustomerAuthService {
     @Transactional(noRollbackFor = {InvalidOtpException.class, OtpWaitException.class})
     public CustomerLoginResDto verifyOtp(String phone, String code) {
         checkCode(phone, code);
-        return buildLoginResponse(customerService.findOrCreateAccount(phone));
+        Customer customer = customerService.findOrCreateAccount(phone);
+        return buildLoginResponse(customer, customerRefreshTokenService.issueFor(customer));
+    }
+
+    // Swaps the old refresh token for new tokens, so the customer stays logged in.
+    @Transactional
+    public CustomerLoginResDto refresh(String oldRefreshToken) {
+        CustomerRefreshToken newRefreshToken = customerRefreshTokenService.rotate(oldRefreshToken)
+                .orElseThrow(InvalidRefreshTokenException::new);
+        return buildLoginResponse(newRefreshToken.getCustomer(), newRefreshToken);
     }
 
     // Also used when a customer changes their phone number.
@@ -138,9 +148,7 @@ public class CustomerAuthService {
         return Duration.between(from, to).plusMillis(999).toSeconds();
     }
 
-    private CustomerLoginResDto buildLoginResponse(Customer customer) {
-        CustomerRefreshToken refreshToken = customerRefreshTokenService.issueFor(customer);
-
+    private CustomerLoginResDto buildLoginResponse(Customer customer, CustomerRefreshToken refreshToken) {
         return CustomerLoginResDto.builder()
                 .accessToken(jwtService.generateAccessToken(customer.getUuid().toString(), Map.of("type", "CUSTOMER")))
                 .refreshToken(refreshToken.getToken())
