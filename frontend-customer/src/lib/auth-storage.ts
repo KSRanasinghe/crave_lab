@@ -9,9 +9,14 @@ export function isLoggedIn() {
     return localStorage.getItem(STORAGE_KEY) !== null
 }
 
-export function getAccessToken() {
+// Reads the saved login: both tokens and the customer.
+export function getLogin(): CustomerLogin | null {
     const saved = localStorage.getItem(STORAGE_KEY)
-    return saved ? (JSON.parse(saved) as CustomerLogin).accessToken : null
+    return saved ? JSON.parse(saved) : null
+}
+
+export function getAccessToken() {
+    return getLogin()?.accessToken
 }
 
 // Kept in the browser, so a page reload doesn't log the customer out.
