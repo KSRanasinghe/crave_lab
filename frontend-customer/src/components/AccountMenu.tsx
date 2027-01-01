@@ -8,7 +8,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { clearLogin } from "@/lib/auth-storage"
+import { logOut } from "@/lib/api"
 
 const itemStyle = "cursor-pointer gap-3 rounded-lg px-3 py-2.5"
 
@@ -19,7 +19,7 @@ export default function AccountMenu() {
     function handleLogOut() {
         // flushSync opens Home at once, before Profile can send them to Login.
         navigate("/", { flushSync: true })
-        clearLogin()
+        logOut()
         toast.success("You are logged out.", { id: "account" })
     }
 

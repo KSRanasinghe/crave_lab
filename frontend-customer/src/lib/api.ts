@@ -1,6 +1,6 @@
 import axios, { isAxiosError } from "axios"
 import toast from "react-hot-toast"
-import { clearLogin, getAccessToken, getLogin, saveLogin } from "@/lib/auth-storage"
+import { clearLogin, getAccessToken, getLogin, isLoggedIn, saveLogin } from "@/lib/auth-storage"
 import type { CustomerLogin } from "@/types/customer"
 
 // Every call to the backend starts from this address.
@@ -18,13 +18,29 @@ api.interceptors.request.use((config) => {
     return config
 })
 
+// Tells the backend to stop accepting this refresh token.
+function cancelToken(refreshToken: string) {
+    // If this fails, the customer is still logged out in this browser.
+    api.post("/api/auth/logout", { refreshToken }).catch(() => {})
+}
+
+export function logOut() {
+    const login = getLogin()
+    clearLogin()
+    if (login) cancelToken(login.refreshToken)
+}
+
 // A refresh token works only once, so calls that fail together share one refresh.
 let refreshing: Promise<void> | null = null
 
 function refreshLogin() {
     refreshing ??= api
         .post<CustomerLogin>("/api/auth/refresh", { refreshToken: getLogin()?.refreshToken })
-        .then(({ data }) => saveLogin(data))
+        .then(({ data }) => {
+            // They may have logged out while we were waiting.
+            if (isLoggedIn()) saveLogin(data)
+            else cancelToken(data.refreshToken)
+        })
         .finally(() => (refreshing = null))
     return refreshing
 }
