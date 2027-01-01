@@ -49,6 +49,14 @@ public class CustomerRefreshTokenService {
         return Optional.of(save(newToken));
     }
 
+    // Does nothing when the token is not in the database.
+    public void revoke(String tokenValue) {
+        customerRefreshTokenRepo.findByToken(tokenValue).ifPresent(refreshToken -> {
+            refreshToken.setRevoked(true);
+            customerRefreshTokenRepo.save(refreshToken);
+        });
+    }
+
     private CustomerRefreshToken save(CustomerRefreshToken refreshToken) {
         refreshToken.setToken(RefreshTokenUtil.generateTokenValue());
         refreshToken.setExpiresAt(Instant.now().plusMillis(refreshTokenExpirationMs));

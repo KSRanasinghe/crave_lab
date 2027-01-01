@@ -86,6 +86,12 @@ public class CustomerAuthService {
         return buildLoginResponse(newRefreshToken.getCustomer(), newRefreshToken);
     }
 
+    // Only this device is logged out. Other devices have their own token.
+    @Transactional
+    public void logOut(String refreshToken) {
+        customerRefreshTokenService.revoke(refreshToken);
+    }
+
     // Also used when a customer changes their phone number.
     @Transactional(noRollbackFor = {InvalidOtpException.class, OtpWaitException.class})
     public void checkCode(String phone, String code) {

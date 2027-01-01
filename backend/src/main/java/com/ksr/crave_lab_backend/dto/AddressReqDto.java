@@ -20,4 +20,7 @@ public class AddressReqDto {
     @NotBlank(message = "City is required")
     @Size(max = 50, message = "City can't be longer than 50 characters")
     private String city;
+
+    // True when the customer wants this one as their primary address.
+    private boolean primary;
 }
