@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react"
-import type { FormEvent, ReactNode } from "react"
+import type { FormEvent } from "react"
 import toast from "react-hot-toast"
 import ChangeNumberDialog from "@/components/ChangeNumberDialog"
 import CodeStep from "@/components/CodeStep"
+import Field from "@/components/Field"
 import PhoneInput from "@/components/PhoneInput"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useSendCode } from "@/hooks/use-send-code"
 import { api, errorMessage } from "@/lib/api"
@@ -181,20 +181,5 @@ export default function ProfileCard() {
                 onConfirm={handleSendCode}
             />
         </form>
-    )
-}
-
-type FieldProps = { id: string; label: string; required?: boolean; children: ReactNode }
-
-// A label with its input below it.
-function Field({ id, label, required, children }: FieldProps) {
-    return (
-        <div>
-            <Label htmlFor={id} className="mb-2 gap-1">
-                {label}
-                {required && <span className="text-primary">*</span>}
-            </Label>
-            {children}
-        </div>
     )
 }

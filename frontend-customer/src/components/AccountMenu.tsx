@@ -1,5 +1,5 @@
 import toast from "react-hot-toast"
-import { LogOut, User, UserCheck } from "lucide-react"
+import { LogOut, MapPin, User, UserCheck } from "lucide-react"
 import { Link, useNavigate } from "react-router"
 import {
     DropdownMenu,
@@ -38,6 +38,12 @@ export default function AccountMenu() {
                     <Link to="/profile">
                         <User />
                         Profile
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className={itemStyle}>
+                    <Link to="/addresses">
+                        <MapPin />
+                        Addresses
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />

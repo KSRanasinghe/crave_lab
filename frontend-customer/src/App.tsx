@@ -3,6 +3,7 @@ import { createBrowserRouter } from "react-router"
 import { RouterProvider } from "react-router/dom"
 import Layout from "./components/Layout"
 import About from "./pages/About"
+import Addresses from "./pages/Addresses"
 import Cart from "./pages/Cart"
 import Contact from "./pages/Contact"
 import Home from "./pages/Home"
@@ -24,6 +25,7 @@ const router = createBrowserRouter([
             { path: "/cart", element: <Cart /> },
             { path: "/login", element: <Login /> },
             { path: "/profile", element: <Profile /> },
+            { path: "/addresses", element: <Addresses /> },
             { path: "*", element: <NotFound /> },
         ],
     },
