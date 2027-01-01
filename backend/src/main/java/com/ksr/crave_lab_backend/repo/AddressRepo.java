@@ -10,12 +10,15 @@ import java.util.UUID;
 
 public interface AddressRepo extends JpaRepository<Address, Long> {
 
-    List<Address> findByCustomerId(Long customerId);
+    // All addresses of a customer. The primary one is first, then the oldest.
+    @Query("select a from Address a where a.customer.uuid = :customerUuid order by a.primary desc, a.id")
+    List<Address> findByCustomer(UUID customerUuid);
 
     // The customer's primary address, if they have added one.
     @Query("select a from Address a where a.customer.uuid = :customerUuid and a.primary = true")
     Optional<Address> findPrimary(UUID customerUuid);
 
-    // Used when a request comes in with an address's public uuid.
-    Optional<Address> findByUuid(UUID uuid);
+    // One address, only if it belongs to this customer.
+    @Query("select a from Address a where a.uuid = :uuid and a.customer.uuid = :customerUuid")
+    Optional<Address> findOwn(UUID uuid, UUID customerUuid);
 }
