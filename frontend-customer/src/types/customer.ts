@@ -19,6 +19,7 @@ export type Profile = {
 
 // Mirrors backend/.../dto/AddressResDto.java
 export type Address = {
+    uuid: string
     addressLine1: string
     addressLine2: string | null
     city: string
