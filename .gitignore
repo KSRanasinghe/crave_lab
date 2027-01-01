@@ -10,6 +10,7 @@ Thumbs.db
 # IDE
 .idea/
 .vscode/
+.claude/
 *.iml
 
 # Secrets / local env
