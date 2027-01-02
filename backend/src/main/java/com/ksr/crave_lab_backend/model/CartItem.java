@@ -18,6 +18,9 @@ import lombok.Setter;
 @Table(name = "cart_items")
 public class CartItem extends BaseEntity {
 
+    // The most of one dish or combo a cart can have.
+    public static final int MAX_QUANTITY = 10;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
